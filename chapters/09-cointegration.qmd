@@ -1,16 +1,331 @@
 # Cointegration and Error Correction {#sec-cointegration}
 
+{{< include ../_notation.qmd >}}
+
+@sec-unitroots showed that a regression between two I(1) series is usually spurious. However, there is an important exception. If some linear combination of the series is stationary, the series share a common stochastic trend and cannot drift apart indefinitely. Such series are said to be **cointegrated**, and a regression between their levels is meaningful. This chapter defines cointegration, presents the two-step method of @engle1987 for testing it and introduces the error correction model, which describes how the series return to their long-run relationship.
+
+Set up the R programming environment for Chapter 9.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+library(urca)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+aqua   <- "#00b894"
+
+# monthly IPI by section, seasonally adjusted, January 2015 to November 2025
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month
+L     <- 100 * log(as.matrix(ipi_wide[, -1]))   # 100 times the log level
+lev   <- data.frame(L)
+n     <- nrow(L)
+
+# impulse dummies for March to June 2020
+dum <- sapply(c("2020 Mar", "2020 Apr", "2020 May", "2020 Jun"),
+              function(m) as.numeric(month == yearmonth(m)))
+colnames(dum) <- c("d2020m3", "d2020m4", "d2020m5", "d2020m6")
+
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+```
+
 ## Long-run equilibrium
+
+Let $\y_t = (y_{1t}, \ldots, y_{kt})'$ be a vector of I(1) series. The series are **cointegrated** if there is a non-zero vector $\boldsymbol{\beta} = (\beta_1, \ldots, \beta_k)'$ such that
+
+$$
+\boldsymbol{\beta}' \y_t = \beta_1 y_{1t} + \cdots + \beta_k y_{kt} \sim \text{I}(0) .
+$$ {#eq-coint-def}
+
+The vector $\boldsymbol{\beta}$ is called a **cointegrating vector** [@engle1987]. It is defined only up to scale, because any multiple of a stationary combination is also stationary. For this reason, one coefficient is usually set to one, which is called **normalisation**. With two variables and $\beta_1 = 1$, the relationship can be written as $y_{1t} = \beta y_{2t} + u_t$ with $\beta = -\beta_2$ and $u_t$ stationary. The equation $y_{1t} = \beta y_{2t}$ is interpreted as a **long-run equilibrium**, and $u_t$ as the deviation from it. The deviation can be large at any time, but it cannot grow without limit, because it is stationary.
+
+Many economic theories imply such relationships. Consumption and income, prices of the same good in two markets, and spot and futures prices are standard examples [@enders2014, ch. 6]. For the IPI data, it seems reasonable to expect that electricity output and manufacturing output share a long-run path, because factories are large users of electricity.
+
+@murray1994 gave a well-known illustration. A drunk leaves a bar and walks randomly, so her path is a random walk. Her dog also wanders randomly, but each time the drunk calls, the dog moves some way towards her, and she moves towards the dog. Each path is a random walk, yet the distance between them remains stationary. Writing $x_t$ for the drunk and $y_t$ for the dog, the dog's behaviour can be modelled as
+
+$$
+\Delta y_t = \alpha\, (y_{t-1} - x_{t-1}) + e_t , \qquad \alpha < 0 ,
+$$ {#eq-drunk}
+
+which says that the dog's next step is partly a correction of the gap that existed in the previous period. @fig-drunk simulates this process with $\alpha = -0.3$.
+
+```{r}
+#| label: fig-drunk
+#| fig-cap: "The drunk and her dog. Top: the two paths, each of which is a random walk. Bottom: the gap between them, which is stationary. The dog closes 30% of the gap each period."
+#| fig-height: 5
+
+set.seed(1994)
+T_sim <- 200
+drunk <- cumsum(rnorm(T_sim))
+dog   <- numeric(T_sim)
+dog[1] <- drunk[1] + 2
+for (t in 2:T_sim) dog[t] <- dog[t - 1] - 0.3 * (dog[t - 1] - drunk[t - 1]) + rnorm(1)
+
+walk <- tibble(t = rep(1:T_sim, 3),
+               value = c(drunk, dog, dog - drunk),
+               series = rep(c("Drunk", "Dog", "Gap (dog minus drunk)"), each = T_sim),
+               panel  = rep(c("Paths", "Paths", "Gap"), each = T_sim)) |>
+  mutate(panel = factor(panel, levels = c("Paths", "Gap")))
+
+ggplot(walk, aes(t, value, colour = series)) +
+  geom_hline(data = tibble(panel = factor("Gap", levels = c("Paths", "Gap"))),
+             aes(yintercept = 0), colour = "grey70") +
+  geom_line(linewidth = 0.6) +
+  facet_wrap(~ panel, ncol = 1, scales = "free_y") +
+  scale_colour_manual(values = c(Drunk = blue, Dog = orange, `Gap (dog minus drunk)` = aqua)) +
+  labs(x = "Time", y = NULL, colour = NULL) +
+  theme(legend.position = "top")
+```
+
+Two lessons follow from @fig-drunk. Firstly, each series wanders far from its starting point, so neither is stationary. Secondly, a regression of $\Delta y_t$ on $\Delta x_t$ would miss the most important feature of the data, which is that the gap is corrected over time. @murray1994 used this example to show why differencing both series is a mistaken way to look for a relationship between cointegrated variables.
 
 ## Engle-Granger two-step method
 
+@engle1987 proposed a simple procedure for two or more I(1) variables.
+
+**Step 1.** Estimate the **cointegrating regression** by OLS,
+
+$$
+y_{1t} = \mu + \beta_2 y_{2t} + \cdots + \beta_k y_{kt} + u_t ,
+$$ {#eq-eg-static}
+
+and save the residuals $\hat{u}_t$. If the variables are cointegrated, the OLS estimator of $\boldsymbol{\beta}$ is **superconsistent**, which means that it converges to the true value at rate $T$ rather than the usual $\sqrt{T}$. However, the usual standard errors and $t$ values from this regression are not valid, and should not be used for inference.
+
+**Step 2.** Test whether $\hat{u}_t$ has a unit root, using the ADF regression
+
+$$
+\Delta \hat{u}_t = \gamma \hat{u}_{t-1} + \sum_{i=1}^{p} c_i \Delta \hat{u}_{t-i} + e_t .
+$$ {#eq-eg-adf}
+
+No constant is included, because the residuals have mean zero. The null hypothesis $H_0: \gamma = 0$ is **no cointegration**, and rejecting it supports cointegration.
+
+The critical values are not those of the ordinary ADF test. This is because $\hat{u}_t$ is not observed but estimated, and OLS chooses $\hat{\boldsymbol{\beta}}$ to make the residuals as small and as stationary-looking as possible. Hence, the test statistic is pushed to the left, and the critical values become more negative as the number of variables in @eq-eg-static increases. @mackinnon1996 computed response surfaces for these critical values. Their asymptotic 5% values are approximately $-3.34$ for two variables and $-3.74$ for three variables, compared with $-2.86$ for the ordinary ADF test with a constant.
+
+The critical values for the sample size used here can also be obtained by simulation, which makes the idea of the test clear. Independent random walks are generated, so that $H_0$ is true, and the Engle-Granger statistic is computed for each replication.
+
+```{r}
+#| label: tbl-eg-cv
+#| tbl-cap: "Critical values of the Engle-Granger test for T = 131, obtained from 3000 simulations of independent random walks, compared with those of the ordinary Dickey-Fuller test with a constant."
+
+df_stat <- function(u) {
+  du <- diff(u); ul <- u[-length(u)]
+  coef(summary(lm(du ~ 0 + ul)))[1, 3]
+}
+set.seed(1987)
+eg_null <- replicate(3000, {
+  X <- apply(matrix(rnorm(n * 3), n), 2, cumsum)
+  c(df_stat(resid(lm(X[, 1] ~ X[, 2]))),
+    df_stat(resid(lm(X[, 1] ~ X[, 2:3]))))
+})
+cv_sim <- apply(eg_null, 1, quantile, probs = c(0.01, 0.05, 0.10))
+
+knitr::kable(data.frame(
+  Test = c("Dickey-Fuller, constant", "Engle-Granger, 2 variables", "Engle-Granger, 3 variables"),
+  rbind(ur.df(L[, 1], type = "drift")@cval[1, ], cv_sim[, 1], cv_sim[, 2]),
+  check.names = FALSE
+), digits = 2, col.names = c("Test", "1%", "5%", "10%"), align = "lrrr")
+```
+
+The simulated 5% critical values in @tbl-eg-cv are `r f2(cv_sim[2, 1])` and `r f2(cv_sim[2, 2])`, which are close to the values of @mackinnon1996 and well below the Dickey-Fuller value. The difference is substantial. Using the ordinary Dickey-Fuller critical value would lead to cointegration being found far too often.
+
+### Application to electricity and manufacturing
+
+```{r}
+#| label: eg-step1
+
+eg1 <- lm(Electricity ~ Manufacturing, data = lev)
+u_hat <- resid(eg1)
+dw <- sum(diff(u_hat)^2) / sum(u_hat^2)
+
+eg_test <- function(u, nvar) {
+  r <- ur.df(u, type = "none", lags = 12, selectlags = "AIC")
+  tau <- unname(r@teststat[1])
+  c(tau = tau,
+    lags = sum(grepl("z.diff.lag", rownames(r@testreg$coefficients))),
+    p = mean(eg_null[nvar - 1, ] <= tau))
+}
+eg1_test <- eg_test(u_hat, 2)
+```
+
+The cointegrating regression of electricity on manufacturing gives
+
+$$
+\widehat{\text{Electricity}}_t = `r f2(coef(eg1)[1])` + `r f3(coef(eg1)[2])` \, \text{Manufacturing}_t ,
+\qquad R^2 = `r f3(summary(eg1)$r.squared)`, \quad \text{DW} = `r f3(dw)` .
+$$
+
+Since both variables are $100 \log$ of an index, the slope is a long-run elasticity. A 1% rise in manufacturing output is associated with a rise of about `r f2(coef(eg1)[2])`% in electricity output in the long run. It is worth noting that $R^2$ exceeds the DW statistic, which is the warning sign of spurious regression from @sec-unitroots. Hence, the second step is essential.
+
+```{r}
+#| label: fig-eg-resid
+#| fig-cap: "Residuals of the cointegrating regression of electricity on manufacturing, which estimate the deviation from the long-run relationship."
+#| fig-height: 3
+
+tibble(Month = month, u = u_hat) |>
+  ggplot(aes(as.Date(Month), u)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = blue, linewidth = 0.6) +
+  labs(x = NULL, y = "Residual")
+```
+
+The residuals in @fig-eg-resid move above and below zero with long swings, and they rise sharply in April 2020, when manufacturing fell much more than electricity. The ADF test on the residuals, with the lag order chosen by AIC, gives $\tau = `r f2(eg1_test["tau"])`$. This is below the simulated 5% critical value of `r f2(cv_sim[2, 1])`, and the simulated $p$-value is `r f3(eg1_test["p"])`. Hence, the null hypothesis of no cointegration is rejected at the 5% level, and electricity and manufacturing appear to share a long-run relationship. The rejection is not strong, however, and @sec-limits-eg shows that the conclusion is less clear when the test is changed.
+
+@phillips1990 proposed residual-based tests that correct for serial correlation nonparametrically, in the same way as the Phillips-Perron test. One of them, the $P_z$ test, has the useful property that it does not depend on which variable is placed on the left-hand side. It is used in @sec-limits-eg.
+
 ## Error correction model
 
-## Limits of the single-equation approach
+The **Granger representation theorem** of @engle1987 states that if a set of I(1) variables is cointegrated, their dynamics can be written as an **error correction model (ECM)**. For two variables with cointegrating residual $u_t = y_{1t} - \mu - \beta y_{2t}$, the ECM is
+
+$$
+\begin{aligned}
+\Delta y_{1t} &= c_1 + \alpha_1 u_{t-1} + \sum_{i=1}^{p} \gamma_{11,i} \Delta y_{1,t-i} + \sum_{i=1}^{p} \gamma_{12,i} \Delta y_{2,t-i} + e_{1t} , \\
+\Delta y_{2t} &= c_2 + \alpha_2 u_{t-1} + \sum_{i=1}^{p} \gamma_{21,i} \Delta y_{1,t-i} + \sum_{i=1}^{p} \gamma_{22,i} \Delta y_{2,t-i} + e_{2t} .
+\end{aligned}
+$$ {#eq-ecm}
+
+Every term in @eq-ecm is stationary, because the differences are I(0) and $u_{t-1}$ is I(0) under cointegration. Hence, the equations can be estimated by OLS with the usual inference. The lagged differences describe the **short-run dynamics**, while $\alpha_1$ and $\alpha_2$ are the **adjustment coefficients**, also called the speed of adjustment. When electricity is above its long-run value, $u_{t-1} > 0$, so electricity should fall and manufacturing should rise. Hence, the expected signs are $\alpha_1 < 0$ and $\alpha_2 > 0$, and at least one of them must be non-zero. If $\alpha_2 = 0$, manufacturing does not respond to the disequilibrium, and all the adjustment is done by electricity. Manufacturing is then said to be **weakly exogenous** for the long-run parameters.
+
+The size of $\alpha$ determines how quickly a deviation disappears. If only $y_{1t}$ adjusts, a deviation is multiplied by approximately $1 + \alpha_1$ each period. Hence, the **half-life**, which is the number of periods needed to remove half of a deviation, is
+
+$$
+h_{1/2} = \frac{\log 0.5}{\log(1 + \alpha_1)} .
+$$ {#eq-half-life}
+
+**Step 2 of the Engle-Granger method** replaces $u_{t-1}$ in @eq-ecm by $\hat{u}_{t-1}$ from the cointegrating regression. Because $\hat{\boldsymbol{\beta}}$ is superconsistent, this replacement does not change the limiting distribution of the other estimates. @tbl-ecm estimates @eq-ecm with one lag of the differences and the four impulse dummies for March to June 2020.
+
+```{r}
+#| label: tbl-ecm
+#| tbl-cap: "Error correction model for electricity and manufacturing, estimated by OLS with the Engle-Granger residual. Both equations include a constant and impulse dummies for March to June 2020, which are not shown. LB(12) is the p-value of the Ljung-Box test on the residuals with 12 lags."
+
+dL <- diff(L)
+ecm_data <- data.frame(
+  dElec  = dL[-1, "Electricity"],
+  dManuf = dL[-1, "Manufacturing"],
+  u_lag  = u_hat[2:(n - 1)],
+  dElec_lag  = dL[-(n - 1), "Electricity"],
+  dManuf_lag = dL[-(n - 1), "Manufacturing"],
+  dum[3:n, ]
+)
+ecm_elec  <- lm(dElec  ~ u_lag + dElec_lag + dManuf_lag + d2020m3 + d2020m4 + d2020m5 + d2020m6,
+                data = ecm_data)
+ecm_manuf <- lm(dManuf ~ u_lag + dElec_lag + dManuf_lag + d2020m3 + d2020m4 + d2020m5 + d2020m6,
+                data = ecm_data)
+
+ecm_row <- function(fit) {
+  s <- coef(summary(fit))
+  c(sprintf("%.3f (%s)", s[c("u_lag", "dElec_lag", "dManuf_lag"), 1],
+            fp(s[c("u_lag", "dElec_lag", "dManuf_lag"), 4])),
+    fp(Box.test(resid(fit), lag = 12, type = "Ljung-Box")$p.value))
+}
+knitr::kable(rbind(Electricity = ecm_row(ecm_elec), Manufacturing = ecm_row(ecm_manuf)),
+             col.names = c("Residual u(t-1)", "Electricity growth (t-1)",
+                           "Manufacturing growth (t-1)", "LB(12)"),
+             align = "rrrr")
+
+alpha_e <- coef(ecm_elec)["u_lag"]
+alpha_m <- coef(ecm_manuf)["u_lag"]
+half    <- log(0.5) / log(1 + alpha_e)
+```
+
+The values in brackets in @tbl-ecm are $p$-values. The adjustment coefficient in the electricity equation is $\hat{\alpha}_1 = `r f3(alpha_e)`$, which has the expected negative sign and is significant at the 5% level. This means that about `r round(-100 * alpha_e)`% of a deviation from the long-run relationship is removed by electricity each month, which gives a half-life of about `r sprintf("%.1f", half)` months from @eq-half-life. Meanwhile, the coefficient in the manufacturing equation is `r f3(alpha_m)`. It has the expected positive sign but is not significant. Hence, it seems that electricity adjusts towards manufacturing rather than the other way round, and manufacturing appears to be weakly exogenous. None of the lagged growth rates is significant, which is consistent with the weak short-run dynamics found in Part II. It is noted, however, that the residuals of the manufacturing equation still show serial correlation, so this equation would need more lags before it could be relied on.
+
+An alternative single-equation approach is the **autoregressive distributed lag (ARDL) bounds test** of @pesaran2001. It estimates one conditional ECM in which the lagged levels of all variables enter freely, and tests whether their coefficients are jointly zero. Its main advantage is that it does not require the researcher to know whether the regressors are I(0) or I(1). The test provides two sets of critical values, one for each case, and a conclusion is drawn when the statistic falls outside both bounds. @kripfganz2020 showed that the asymptotic critical values make the test oversized in small samples and provided finite-sample critical values, while @mcnown2018 proposed a bootstrap version that removes the inconclusive region. @cho2023 reviewed later extensions of the ARDL framework, and @kripfganz2023 described a widely used implementation. The ARDL approach is very common in applied work on Malaysia. Cointegration methods have been used, for example, to study the links between the stock market and macroeconomic variables [@ibrahim2003] and between electricity consumption and economic growth [@tang2013].
+
+## Limits of the single-equation approach {#sec-limits-eg}
+
+The Engle-Granger method is easy to apply and to explain. However, it has several limitations, which are illustrated here by adding mining to the cointegrating regression.
+
+```{r}
+#| label: tbl-eg-norm
+#| tbl-cap: "Engle-Granger tests for the three series with each variable in turn on the left-hand side. Every Engle-Granger relationship is rewritten with electricity on the left-hand side so that the coefficients can be compared."
+
+norm_eq <- c("Electricity ~ Manufacturing + Mining",
+             "Manufacturing ~ Electricity + Mining",
+             "Mining ~ Manufacturing + Electricity")
+eg3 <- lapply(norm_eq, function(f) {
+  fit <- lm(as.formula(f), data = lev)
+  b <- coef(fit)[-1]
+  # rewrite as Electricity = a * Manufacturing + b * Mining
+  beta <- c(Electricity = 1, Manufacturing = 0, Mining = 0)
+  lhs  <- all.vars(as.formula(f))[1]
+  beta[lhs] <- 1; beta[names(b)] <- -b
+  beta <- -beta / beta["Electricity"]
+  c(beta["Manufacturing"], beta["Mining"], eg_test(resid(fit), 3))
+})
+eg3 <- do.call(rbind, eg3)
+
+pz2 <- ca.po(L[, c("Electricity", "Manufacturing")], demean = "constant", type = "Pz")
+pz3 <- ca.po(L[, c("Electricity", "Manufacturing", "Mining")], demean = "constant", type = "Pz")
+
+knitr::kable(data.frame(
+  `Left-hand side` = c("Electricity", "Manufacturing", "Mining"),
+  Manufacturing = f3(eg3[, "Manufacturing"]),
+  Mining = f3(eg3[, "Mining"]),
+  tau = f2(eg3[, "tau"]),
+  p = f3(eg3[, "p"]),
+  check.names = FALSE
+), align = "lrrrr",
+col.names = c("Left-hand side", "Implied coefficient on manufacturing",
+              "Implied coefficient on mining", "Engle-Granger tau", "Simulated p-value"))
+```
+
+```{r}
+#| label: pz-values
+#| include: false
+
+pz <- rbind(`Electricity and manufacturing` = c(pz2@teststat, pz2@cval[1, "5pct"]),
+            `All three series` = c(pz3@teststat, pz3@cval[1, "5pct"]))
+```
+
+@tbl-eg-norm reveals the first limitation. The Engle-Granger test rejects no cointegration for every choice of the left-hand variable, with $p$-values between `r f3(min(eg3[, "p"]))` and `r f3(max(eg3[, "p"]))`. However, the estimated long-run relationships are very different. When electricity is on the left, mining has almost no weight, whereas when mining is on the left, the implied coefficient on mining is `r f2(eg3[3, "Mining"])`. In theory, all normalisations estimate the same vector when the variables are cointegrated. In a sample of 131 months, the static regression is strongly affected by which variable is treated as the dependent variable. The $P_z$ test avoids the problem of normalisation. For all three series, its statistic is `r f2(pz[2, 1])` against a 5% critical value of `r f2(pz[2, 2])`, so no cointegration is rejected. For electricity and manufacturing alone, however, the statistic is `r f2(pz[1, 1])` against `r f2(pz[1, 2])`, so the two-variable relationship found in the previous section is not confirmed by this test. Hence, it seems that mining may belong in the long-run relationship.
+
+The other limitations are as follows.
+
+-   **Only one cointegrating vector.** With $k$ variables there can be up to $k - 1$ linearly independent cointegrating vectors. The static regression in @eq-eg-static finds at most one, and when there are more, it estimates an unknown mixture of them.
+-   **Two-step errors.** The estimate from the first step is carried into the second. Although this does not matter asymptotically, the static regression ignores all dynamics, and its estimator can be substantially biased in samples of the size used here. @stock1993 proposed the dynamic OLS estimator, which adds leads and lags of the differenced regressors to @eq-eg-static and permits standard inference on $\boldsymbol{\beta}$.
+-   **Weak exogeneity is assumed.** A single ECM equation is efficient only if the variables on the right-hand side do not adjust to the disequilibrium. @tbl-ecm supports this for manufacturing, but this must be checked rather than assumed.
+-   **Low power.** As a unit root test applied to estimated residuals, the Engle-Granger test has low power in small samples.
+
+These limitations are addressed by treating all the variables as a system. @johansen1988 developed a maximum likelihood method that estimates all the cointegrating vectors together with the adjustment coefficients, and tests the number of vectors directly. This method is the subject of @sec-vecm.
 
 ## Summary
 
+-   I(1) variables are cointegrated if a linear combination of them is stationary. The combination is interpreted as a long-run equilibrium, and the stationary deviation as a temporary disequilibrium.
+-   The Engle-Granger method estimates a static regression in levels and tests its residuals for a unit root. The critical values are more negative than those of the ordinary ADF test and depend on the number of variables.
+-   Electricity and manufacturing appear to be cointegrated with a long-run elasticity of about `r f2(coef(eg1)[2])`. The rejection is at the 5% level and is not confirmed by the $P_z$ test.
+-   By the Granger representation theorem, cointegrated variables follow an error correction model. In the IPI data, electricity removes about `r round(-100 * alpha_e)`% of a deviation each month, while manufacturing does not adjust significantly.
+-   The single-equation approach depends on the normalisation, finds at most one cointegrating vector and assumes weak exogeneity. With three variables, the estimated relationships differ greatly between normalisations.
+
 ## Exercises
+
+1.  For the drunk and her dog in @eq-drunk, assume that the drunk follows $x_t = x_{t-1} + v_t$. Show that the gap $z_t = y_t - x_t$ follows an AR(1) process, and state the condition on $\alpha$ for the gap to be stationary.
+
+2.  Using the regression from Exercise 7 of @sec-unitroots, carry out step 2 of the Engle-Granger method. Explain why the critical value $-2.86$ of the ordinary ADF test must not be used.
+
+3.  Reverse the cointegrating regression of the previous section so that manufacturing is regressed on electricity. Compute the implied long-run elasticity of electricity with respect to manufacturing, and compare it with `r f3(coef(eg1)[2])`. Explain why the two estimates are not reciprocals of each other.
+
+4.  Increase the number of simulations in @tbl-eg-cv to 10000 and add a column for four variables. Comment on how the critical value changes with the number of variables.
+
+5.  Compute the half-life in @eq-half-life for $\alpha_1 = -0.05$, $-0.2$ and $-0.5$. Interpret each value for monthly data.
+
+6.  Re-estimate @tbl-ecm with two lags of each growth rate. Report whether the adjustment coefficients and the Ljung-Box $p$-values change.
+
+7.  Estimate the long-run relationship between electricity and manufacturing by dynamic OLS [@stock1993], adding the current value and one lead and one lag of the differenced manufacturing series to @eq-eg-static. Compare the slope with the OLS estimate.
 
 ## Sources and further reading {.unnumbered}
 
@@ -21,6 +336,7 @@
 | Error correction model | @enders2014 [ch. 6]; @martin2012 [ch. 18] | @pesaran2001; @mcnown2018; @kripfganz2020; @cho2023; @kripfganz2023 |
 | Limits of the single-equation approach | @hamilton1994 [ch. 19]; @pfaff2008book [ch. 8] | @johansen1988; @stock1993 |
 | Applied examples for Malaysia | – | @ibrahim2003; @tang2013 |
+| Computation in R | @pfaff2008book [ch. 7] | @pkg-urca |
 
 ## References {.unnumbered}
 

@@ -1,16 +1,308 @@
 # Unit Roots and Spurious Regression {#sec-unitroots}
 
+{{< include ../_notation.qmd >}}
+
+Part II worked with monthly growth rates, which are stationary. Part III returns to the levels of the series. Before a model is fitted to levels, it must be decided whether each series is stationary around a trend or whether it contains a stochastic trend. This decision determines whether the series should be differenced, and whether the long-run relationships discussed in @sec-cointegration and @sec-vecm need to be considered. This chapter introduces the two types of trend, the tests used to distinguish them and the danger of regressing one trending series on another.
+
+Set up the R programming environment for Chapter 8.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+library(urca)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+aqua   <- "#00b894"
+
+# monthly IPI by section, seasonally adjusted, January 2015 to November 2025
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month
+L     <- 100 * log(as.matrix(ipi_wide[, -1]))   # 100 times the log level
+
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+```
+
+Throughout Part III, each series is measured as $100 \log$ of the seasonally adjusted index. Hence, the first difference of a series is the monthly growth rate used in Part II, and a coefficient of one in a regression of one series on another means that the two indices grow at the same percentage rate.
+
 ## Trend and difference stationarity
+
+A series that rises over time can be generated in two quite different ways. A **trend-stationary** series fluctuates around a deterministic line,
+
+$$
+y_t = \delta_0 + \delta_1 t + u_t ,
+$$ {#eq-ts}
+
+where $u_t$ is a stationary ARMA process. A **difference-stationary** series is a random walk with drift,
+
+$$
+y_t = \delta_1 + y_{t-1} + u_t ,
+$$ {#eq-ds}
+
+where $u_t$ is again stationary. Repeated substitution gives
+
+$$
+y_t = y_0 + \delta_1 t + \sum_{i=1}^{t} u_i .
+$$ {#eq-ds-sum}
+
+Both processes have the same expected growth $\delta_1$ per period. The difference lies in the effect of a shock. In @eq-ts a shock enters $u_t$ and dies out at the rate set by the ARMA model, so the series returns to its trend line. In @eq-ds-sum every shock enters the sum and stays there, so it shifts the whole future path. The sum $\sum u_i$ is called a **stochastic trend**, and the autoregressive polynomial of @eq-ds has a root equal to one, which is why such a series is said to have a **unit root**.
+
+```{r}
+#| label: fig-ts-ds
+#| fig-cap: "A trend-stationary process (AR(1) errors with coefficient 0.8) and a difference-stationary process with the same drift and the same shocks. A shock of size 10 is added at t = 100."
+#| fig-height: 3.6
+
+set.seed(572)
+n <- 200
+e <- rnorm(n)
+e[100] <- e[100] + 10
+u <- stats::filter(e, 0.8, method = "recursive")
+
+sim <- tibble(
+  t = rep(1:n, 2),
+  y = c(0.1 * (1:n) + u, cumsum(0.1 + e)),
+  Process = rep(c("Trend-stationary", "Difference-stationary"), each = n),
+  Trend = rep(0.1 * (1:n), 2)
+) |>
+  mutate(Process = factor(Process, levels = c("Trend-stationary", "Difference-stationary")))
+
+ggplot(sim, aes(t, y)) +
+  geom_line(aes(y = Trend), colour = "grey60", linetype = "dashed") +
+  geom_line(colour = blue, linewidth = 0.6) +
+  geom_vline(xintercept = 100, colour = orange, linetype = "dotted") +
+  facet_wrap(~ Process) +
+  labs(x = "Time", y = NULL)
+```
+
+It can be observed in @fig-ts-ds that the trend-stationary series returns to the dashed line within about 20 periods after the shock. Meanwhile, the difference-stationary series moves to a new level and stays there. This distinction matters for forecasting. The forecast interval of a trend-stationary series has a fixed width at long horizons, while the forecast interval of a difference-stationary series widens without limit, because the variance of the sum in @eq-ds-sum grows with $t$.
+
+The distinction also determines the correct transformation. A trend-stationary series should be detrended by regressing it on time, whereas a difference-stationary series should be differenced. Applying the wrong transformation has consequences. Differencing a trend-stationary series produces a non-invertible moving average error, and detrending a difference-stationary series leaves a stochastic trend in the residuals, which can create apparent cycles that do not exist [@hamilton1994, ch. 15; @enders2014, ch. 4]. The question became central after @nelson1982 found that most annual macroeconomic series of the United States behaved like difference-stationary series rather than trend-stationary ones.
+
+```{r}
+#| label: fig-levels
+#| fig-cap: "The seasonally adjusted IPI by section, measured as 100 times the log of the index, January 2015 to November 2025."
+#| fig-height: 5
+
+levels_long <- tibble(Month = rep(month, 3),
+                      Section = factor(rep(colnames(L), each = nrow(L)), levels = colnames(L)),
+                      Level = as.vector(L))
+
+ggplot(levels_long, aes(as.Date(Month), Level)) +
+  geom_line(colour = blue, linewidth = 0.6) +
+  facet_wrap(~ Section, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "100 log(index)")
+```
+
+@fig-levels shows the three series used in this part of the book. Manufacturing and electricity rise steadily, mining has no clear upward trend, and all three fall sharply in April 2020 before recovering. Visual inspection cannot tell whether the upward movements are deterministic or stochastic trends. Hence, formal tests are needed.
 
 ## Unit root and stationarity tests
 
+### The Dickey-Fuller test
+
+Subtracting $y_{t-1}$ from both sides of an AR(1) model with a constant and a trend gives the **Dickey-Fuller regression**
+
+$$
+\Delta y_t = \alpha + \delta t + \gamma y_{t-1} + \sum_{i=1}^{p} c_i \Delta y_{t-i} + e_t ,
+$$ {#eq-adf}
+
+where $\gamma = \phi - 1$. The null hypothesis of a unit root is $H_0: \gamma = 0$, and the alternative of stationarity around a trend is $H_1: \gamma < 0$. The lagged differences are added so that $e_t$ is white noise, which gives the **augmented Dickey-Fuller (ADF)** test. @said1984 showed that this approximation remains valid when the true process is ARMA, provided that $p$ increases slowly with the sample size.
+
+The test statistic $\tau$ is the usual $t$ ratio of $\hat{\gamma}$. However, it does not follow the $t$ distribution under $H_0$. This is because $y_{t-1}$ is non-stationary when $\gamma = 0$, so the standard limit theory does not apply. @dickey1979 obtained the correct distribution, which is shifted to the left. The critical value also depends on the deterministic terms in @eq-adf. At the 5% level, it is approximately $-1.95$ with no constant, $-2.86$ with a constant and $-3.41$ with a constant and a trend, compared with $-1.65$ for a one-sided $t$ test. A series with a visible trend is tested with the trend included, because otherwise the test may wrongly accept a unit root for a trend-stationary series.
+
+### Other tests
+
+Several tests modify the Dickey-Fuller approach. The **Phillips-Perron (PP)** test uses the regression without lagged differences and corrects the statistic for serial correlation and heteroscedasticity nonparametrically [@phillips1988]. The **DF-GLS** test of @elliott1996 removes the constant and trend by generalised least squares before the Dickey-Fuller regression is run. It has noticeably higher power than the ADF test when a constant or trend is present.
+
+All of these tests take the unit root as the null hypothesis. Unit root tests have low power in samples of ten or fifteen years, so a failure to reject is weak evidence for a unit root. The **KPSS** test of @kwiatkowski1992 reverses the hypotheses. It writes the series as a deterministic trend plus a random walk plus a stationary error, and tests whether the variance of the random walk component is zero. Hence, its null hypothesis is stationarity and its alternative is a unit root. Using the ADF and KPSS tests together is common practice. When the ADF test rejects and the KPSS test does not, the evidence favours stationarity. When the ADF test does not reject and the KPSS test does, the evidence favours a unit root. The other two outcomes are inconclusive.
+
+### Application to the IPI
+
+@tbl-urtests applies the four tests to the levels of the three series, with a constant and a trend in every case. The ADF lag order is chosen by AIC from a maximum of 12.
+
+```{r}
+#| label: tbl-urtests
+#| tbl-cap: "Unit root and stationarity tests for the log levels, January 2015 to November 2025, with a constant and a trend. The 5% critical value is in brackets. ADF, PP and DF-GLS reject a unit root when the statistic is below the critical value; KPSS rejects stationarity when the statistic is above it."
+
+ur_tests <- function(x) {
+  adf  <- ur.df(x, type = "trend", lags = 12, selectlags = "AIC")
+  pp   <- ur.pp(x, type = "Z-tau", model = "trend", lags = "short")
+  gls  <- ur.ers(x, type = "DF-GLS", model = "trend", lag.max = 4)
+  kpss <- ur.kpss(x, type = "tau", lags = "short")
+  c(adf  = adf@teststat[1],  adf_cv  = adf@cval[1, "5pct"],
+    lags = sum(grepl("z.diff.lag", rownames(adf@testreg$coefficients))),
+    pp   = pp@teststat,      pp_cv   = pp@cval[1, "5pct"],
+    gls  = gls@teststat,     gls_cv  = gls@cval[1, "5pct"],
+    kpss = kpss@teststat,    kpss_cv = kpss@cval[1, "5pct"])
+}
+
+ur_full <- sapply(colnames(L), function(v) ur_tests(L[, v]))
+
+cell <- function(stat, cv, digits = 2) sprintf("%.*f (%.*f)", digits, stat, digits, cv)
+tab <- data.frame(
+  Series = colnames(L),
+  ADF    = cell(ur_full["adf", ], ur_full["adf_cv", ]),
+  Lags   = ur_full["lags", ],
+  PP     = cell(ur_full["pp", ], ur_full["pp_cv", ]),
+  DFGLS  = cell(ur_full["gls", ], ur_full["gls_cv", ]),
+  KPSS   = cell(ur_full["kpss", ], ur_full["kpss_cv", ], 3)
+)
+knitr::kable(tab, row.names = FALSE, align = "lrrrrr",
+             col.names = c("Series", "ADF", "ADF lags", "PP", "DF-GLS", "KPSS"))
+```
+
+```{r}
+#| label: ur-decisions
+#| include: false
+
+rej_ur   <- ur_full["adf", ] < ur_full["adf_cv", ]
+rej_kpss <- ur_full["kpss", ] > ur_full["kpss_cv", ]
+```
+
+The results in @tbl-urtests do not give a clear answer. The PP test rejects the unit root for all three series, and the ADF test rejects it for mining and manufacturing. On the other hand, the KPSS test rejects stationarity for mining and electricity, and the DF-GLS test does not reject the unit root for these two series. For manufacturing, all four tests point to trend stationarity.
+
+These results should not be accepted without examining the data. The fall in April 2020 and the recovery that followed were sharp, short and almost complete. A series that falls by a large amount and returns to its previous path within a few months looks strongly mean-reverting, and this pushes the ADF and PP statistics towards rejection. It is well known that outliers and structural breaks distort unit root tests [@zivot1992; @enders2014, ch. 4]. @tbl-urtests-robust therefore examines the question in two other ways. The first repeats the ADF and KPSS tests for the period before 2020. The second uses the test of @zivot1992, which allows a break in the level and slope of the trend at a date chosen from the data.
+
+```{r}
+#| label: tbl-urtests-robust
+#| tbl-cap: "Unit root tests that allow for the 2020 shock. ADF and KPSS use January 2015 to December 2019 only. The Zivot-Andrews (ZA) test uses the full sample and allows one break in the level and slope of the trend. The 5% critical value is in brackets."
+
+pre <- L[year(month) <= 2019, ]
+ur_pre <- sapply(colnames(L), function(v) {
+  adf  <- ur.df(pre[, v], type = "trend", lags = 12, selectlags = "AIC")
+  kpss <- ur.kpss(pre[, v], type = "tau", lags = "short")
+  c(adf = adf@teststat[1], adf_cv = adf@cval[1, "5pct"],
+    kpss = kpss@teststat, kpss_cv = kpss@cval[1, "5pct"])
+})
+za <- lapply(colnames(L), function(v) ur.za(L[, v], model = "both", lag = 4))
+za_stat  <- sapply(za, function(z) z@teststat)
+za_cv    <- sapply(za, function(z) z@cval[2])
+za_break <- sapply(za, function(z) format(as.Date(month[z@bpoint]), "%B %Y"))
+
+knitr::kable(data.frame(
+  Series = colnames(L),
+  ADF  = cell(ur_pre["adf", ], ur_pre["adf_cv", ]),
+  KPSS = cell(ur_pre["kpss", ], ur_pre["kpss_cv", ], 3),
+  ZA   = cell(za_stat, za_cv),
+  Break = za_break
+), row.names = FALSE, align = "lrrrl",
+col.names = c("Series", "ADF, 2015-2019", "KPSS, 2015-2019", "ZA, full sample", "ZA break date"))
+```
+
+Without the 2020 observations, the ADF test does not reject the unit root for any of the three series, and the KPSS test rejects stationarity for all three. Hence, the evidence of trend stationarity for manufacturing in @tbl-urtests seems to come from the 2020 episode rather than from the normal behaviour of the series. The Zivot-Andrews test chooses `r za_break[1]` as the break date for every series, which is the last month before the lockdown began in March 2020. It rejects the unit root for mining and electricity once the break is allowed for, but not for manufacturing. It is important to note that the Zivot-Andrews test treats 2020 as a permanent change in the trend, whereas the production indices returned to their earlier paths, so the test is not an ideal description of this episode either.
+
+Based on these results, it is concluded that manufacturing and electricity are best treated as having a unit root. The evidence for mining is mixed. Mining is also treated as having a unit root in the following chapters, for three reasons. Firstly, the KPSS test rejects stationarity for mining in both periods. Secondly, unit root tests have low power with 5 to 11 years of monthly data, so a borderline rejection is not strong evidence. Thirdly, the Johansen procedure in @sec-vecm does not require every variable to be I(1), and it can reveal a stationary variable through the cointegration rank. More reliable answers can be obtained with bootstrap tests that combine several specifications, as implemented in the `bootUR` package [@smeekes2023].
+
 ## Order of integration
+
+A series is **integrated of order $d$**, written I($d$), if it must be differenced $d$ times to become stationary. A stationary series is I(0), a random walk is I(1), and a series whose growth rate itself wanders, such as a price level during a period of changing inflation, may be I(2). Most production, income and price series are found to be I(1) or occasionally I(2).
+
+The order is determined by testing from the higher order downwards [@pfaff2008book, ch. 5]. The first difference is tested first. If $\Delta y_t$ has a unit root, the series is at least I(2). If $\Delta y_t$ is stationary, the level is then tested, as in the previous section. This order is used because the test of the level assumes that the series is not I(2). @tbl-order tests the monthly growth rates, which are the first differences of the series in @fig-levels. The differences have no trend, so a constant only is included.
+
+```{r}
+#| label: tbl-order
+#| tbl-cap: "Tests on the first differences (monthly growth rates), with a constant only, and the number of differences suggested by the KPSS-based function unitroot_ndiffs(). The 5% critical value is in brackets."
+
+D <- diff(L)
+ur_diff <- sapply(colnames(L), function(v) {
+  adf  <- ur.df(D[, v], type = "drift", lags = 12, selectlags = "AIC")
+  kpss <- ur.kpss(D[, v], type = "mu", lags = "short")
+  c(adf = adf@teststat[1], adf_cv = adf@cval[1, "5pct"],
+    kpss = kpss@teststat, kpss_cv = kpss@cval[1, "5pct"])
+})
+
+ndiffs <- levels_long |>
+  as_tsibble(index = Month, key = Section) |>
+  features(Level, unitroot_ndiffs)
+
+knitr::kable(data.frame(
+  Series = colnames(L),
+  ADF  = cell(ur_diff["adf", ], ur_diff["adf_cv", ]),
+  KPSS = cell(ur_diff["kpss", ], ur_diff["kpss_cv", ], 3),
+  ndiffs = ndiffs$ndiffs[match(colnames(L), ndiffs$Section)]
+), row.names = FALSE, align = "lrrr",
+col.names = c("Series", "ADF on differences", "KPSS on differences", "Differences needed"))
+```
+
+Both tests agree in @tbl-order. The ADF test rejects the unit root in every growth rate by a wide margin, and the KPSS test does not reject stationarity. The `unitroot_ndiffs()` function from the `feasts` package [@pkg-feasts], which applies the KPSS test repeatedly [@hyndman2021, ch. 9], suggests one difference for each series. Hence, the three log indices are treated as I(1), and their growth rates as I(0). This is consistent with Part II, in which VAR models were fitted to the growth rates. A review of the many tests for the order of integration is given by @smeekes2020.
 
 ## Spurious regression
 
+Suppose that two independent random walks are generated and the first is regressed on the second. Because the two series are unrelated, the slope should be zero. @granger1974 showed by simulation that the $t$ test nevertheless rejects $H_0: \beta = 0$ far more often than its nominal level, and that the $R^2$ is often substantial. They called this a **spurious regression**. The phenomenon was noticed much earlier by @yule1926, who described "nonsense correlations" between time series.
+
+@tbl-spurious repeats the experiment of @granger1974. For each sample size, 1000 pairs of independent random walks are generated, $y_t$ is regressed on $x_t$ by OLS, and the proportion of $t$ tests that reject at the 5% level is recorded. For comparison, the same is done for pairs of independent white noise series, and for the random walks after differencing.
+
+```{r}
+#| label: tbl-spurious
+#| tbl-cap: "Regressions of one series on another independent series, 1000 replications. Rejection rate of the 5% t test for the slope, median R-squared and median Durbin-Watson (DW) statistic."
+
+dw <- function(fit) { r <- resid(fit); sum(diff(r)^2) / sum(r^2) }
+one_rep <- function(n, type) {
+  x <- rnorm(n); y <- rnorm(n)
+  if (type != "White noise") { x <- cumsum(x); y <- cumsum(y) }
+  if (type == "Random walks, differenced") { x <- diff(x); y <- diff(y) }
+  fit <- lm(y ~ x)
+  c(abs(coef(summary(fit))[2, 3]) > qt(0.975, fit$df.residual),
+    summary(fit)$r.squared, dw(fit))
+}
+
+set.seed(1974)
+design <- expand.grid(n = c(50, 100, 500),
+                      type = c("White noise", "Random walks", "Random walks, differenced"),
+                      stringsAsFactors = FALSE)
+res <- t(mapply(function(n, type) {
+  r <- replicate(1000, one_rep(n, type))
+  c(mean(r[1, ]), median(r[2, ]), median(r[3, ]))
+}, design$n, design$type))
+
+spur <- data.frame(design[, c("type", "n")], res)
+names(spur) <- c("Series", "T", "Rejection rate", "Median R-squared", "Median DW")
+knitr::kable(spur, digits = c(0, 0, 3, 3, 2), align = "lrrrr")
+
+rw <- spur[spur$Series == "Random walks", ]
+```
+
+For white noise, the rejection rate in @tbl-spurious is close to the nominal 5%, as it should be. For random walks, the $t$ test rejects in `r round(100 * rw[["Rejection rate"]][1])`% of samples with $T = 50$ and in `r round(100 * rw[["Rejection rate"]][3])`% with $T = 500$. It can be observed that the problem becomes worse, not better, as the sample grows. @phillips1986 explained why. When both series are I(1), the $t$ and $F$ statistics do not have limiting distributions but diverge as $T$ increases, the slope estimate converges to a random variable rather than to zero, and the Durbin-Watson statistic converges to zero. The last column of the table confirms that the median DW statistic falls towards zero for the random walks.
+
+The DW statistic gives a useful warning. @granger1974 suggested that a regression in which $R^2$ exceeds the DW statistic should be suspected of being spurious. A small DW statistic indicates that the residuals are highly persistent, which is exactly what happens when two unrelated stochastic trends are forced into a single regression.
+
+Differencing removes the problem. The regression of $\Delta y_t$ on $\Delta x_t$ in @tbl-spurious has a rejection rate close to 5%. However, differencing also removes any genuine long-run relationship between the levels. This is the motivation for cointegration in @sec-cointegration. If the residuals of the levels regression are stationary, the regression is not spurious, and the levels carry information that the differences do not. It is also worth noting that spurious regression is not limited to random walks. @ventosa2009 reviewed results showing that it also occurs with unit roots with drift, long memory, and trend-stationary series with breaks in the trend.
+
 ## Summary
 
+-   A trend-stationary series returns to a deterministic trend after a shock, while a difference-stationary series has a unit root and keeps the effect of every shock permanently.
+-   The ADF, PP and DF-GLS tests take a unit root as the null hypothesis, and the KPSS test takes stationarity as the null. Using both types together gives clearer evidence.
+-   Outliers and breaks distort unit root tests. For the IPI, the 2020 collapse and recovery made the full-sample tests favour trend stationarity, whereas the tests on 2015 to 2019 favoured a unit root.
+-   The order of integration is found by testing the differences before the levels. The three log indices are I(1), and their growth rates are I(0).
+-   Regressing one I(1) series on another unrelated I(1) series gives spurious significance that becomes worse as the sample grows. A high $R^2$ together with a low DW statistic is a warning sign.
+
 ## Exercises
+
+1.  Show that the variance of $y_t$ in @eq-ds-sum is $t\sigma^2$ when $u_t$ is white noise with variance $\sigma^2$ and $y_0$ is fixed. Explain what this implies for the width of forecast intervals at long horizons.
+
+2.  Explain why the critical values of the ADF test depend on whether a constant and a trend are included in @eq-adf. Which specification should be used for (a) the log level of manufacturing output, (b) the monthly growth rate of manufacturing output, and (c) an interest rate with no trend?
+
+3.  Repeat @tbl-urtests using the ADF test with a constant but no trend. Compare the conclusions and explain why omitting the trend can lead to the wrong decision for a trending series.
+
+4.  Re-run the Zivot-Andrews test in @tbl-urtests-robust with `model = "intercept"`, which allows a break in the level only. Discuss which break model better describes the 2020 episode.
+
+5.  Apply the ADF and KPSS tests to the log levels of the three series for January 2021 to November 2025. Discuss the reliability of the results with fewer than 60 observations.
+
+6.  Modify the simulation in @tbl-spurious so that each random walk has a drift of 0.5. Report the rejection rate and the median $R^2$ for $T = 100$, and explain why the results differ from those without a drift.
+
+7.  Regress the log level of electricity on the log level of mining by OLS and report the $R^2$ and the DW statistic. Use the rule of @granger1974 to comment on whether the regression may be spurious. Keep the result for Exercise 2 of @sec-cointegration.
 
 ## Sources and further reading {.unnumbered}
 
@@ -18,8 +310,9 @@
 |:----------|:----------------|:----------------------|
 | Trend and difference stationarity | @hamilton1994 [ch. 15]; @enders2014 [ch. 4] | @nelson1982 |
 | Unit root and stationarity tests | @choi2015 [ch. 2--3]; @pfaff2008book [ch. 5]; @hamilton1994 [ch. 17] | @dickey1979; @said1984; @phillips1988; @kwiatkowski1992; @zivot1992; @elliott1996; @smeekes2023 |
-| Order of integration | @pfaff2008book [ch. 5]; @hyndman2021 [ch. 9] | @smeekes2020 |
+| Order of integration | @pfaff2008book [ch. 5]; @hyndman2021 [ch. 9] | @smeekes2020; @pkg-feasts |
 | Spurious regression | @hamilton1994 [ch. 18]; @pfaff2008book [ch. 4] | @yule1926; @granger1974; @phillips1986; @ventosa2009 |
+| Computation in R | @pfaff2008book [ch. 5] | @pkg-urca |
 
 ## References {.unnumbered}
 

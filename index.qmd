@@ -199,7 +199,7 @@ Multi-step forecasts, intervals, accuracy and comparison with ARIMA.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 8 · in preparation
+Chapter 8
 :::
 
 ::: {.name}
@@ -215,7 +215,7 @@ Trend and difference stationarity, unit root tests and spurious regression.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 9 · in preparation
+Chapter 9
 :::
 
 ::: {.name}
@@ -231,7 +231,7 @@ Long-run equilibrium, the Engle-Granger method and the error correction model.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 10 · in preparation
+Chapter 10
 :::
 
 ::: {.name}
@@ -354,10 +354,8 @@ All of the packages below are available on CRAN. The first three are needed by e
 | `vars` | Chapters 1, 4–7, 10, 12 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
 | `strucchange` | Chapter 5 | Parameter stability tests |
 | `forecast` | Chapter 7 | Diebold-Mariano test for comparing forecasts |
-| `tseries` | Chapter 8 | ADF, Phillips-Perron and KPSS tests |
 | `urca` | Chapters 8–10 | Unit root tests and the Johansen procedure |
-| `bootUR` | Chapter 8 | Bootstrap unit root tests |
-| `tsDyn` | Chapter 10 | VECM estimation and forecasting |
+| `bootUR` | Chapter 8 (optional) | Bootstrap unit root tests, suggested as further reading |
 | `MTS` | Chapters 11, 13 | VARMA, VARX and BEKK models |
 | `svars` | Chapter 12 | Data-driven identification of structural VAR |
 | `rmgarch` | Chapter 13 | CCC and DCC GARCH models |
@@ -365,14 +363,14 @@ All of the packages below are available on CRAN. The first three are needed by e
 | `BVAR` | Chapter 14 | Bayesian VAR |
 | `KFAS` | Chapter 14 | State space models and the Kalman filter |
 
-The list for Chapters 8 to 15 is provisional, because those chapters are still in preparation. The following code installs only the packages that are missing.
+The list for Chapters 11 to 15 is provisional, because those chapters are still in preparation. The following code installs only the packages that are missing.
 
 ```{r}
 #| eval: false
 #| code-fold: false
 
-packages <- c("fpp3", "knitr", "rmarkdown", "vars", "strucchange", "forecast", "tseries",
-              "urca", "bootUR", "tsDyn", "MTS", "svars", "rmgarch",
+packages <- c("fpp3", "knitr", "rmarkdown", "vars", "strucchange", "forecast", "urca",
+              "bootUR", "MTS", "svars", "rmgarch",
               "tsmarch", "BVAR", "KFAS")
 
 install.packages(setdiff(packages, rownames(installed.packages())))

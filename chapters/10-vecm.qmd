@@ -1,18 +1,377 @@
 # Vector Error Correction Models {#sec-vecm}
 
+{{< include ../_notation.qmd >}}
+
+@sec-cointegration ended with the limitations of the single-equation approach. The estimated long-run relationship depended on which variable was placed on the left-hand side, only one cointegrating vector could be found, and weak exogeneity had to be assumed. This chapter treats all the variables as a system. The VAR model of Part II is rewritten as a **vector error correction model (VECM)**, the number of cointegrating vectors is tested with the method of @johansen1988, and the long-run relationships and adjustment coefficients are estimated together.
+
+Set up the R programming environment for Chapter 10.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+library(urca)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+aqua   <- "#00b894"
+
+# monthly IPI by section, seasonally adjusted, January 2015 to November 2025
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month
+L     <- 100 * log(as.matrix(ipi_wide[, -1]))   # 100 times the log level
+n     <- nrow(L)
+
+# impulse dummies for March to June 2020
+dum <- sapply(c("2020 Mar", "2020 Apr", "2020 May", "2020 Jun"),
+              function(m) as.numeric(month == yearmonth(m)))
+colnames(dum) <- c("d2020m3", "d2020m4", "d2020m5", "d2020m6")
+
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+```
+
 ## From VAR to VECM
+
+Consider the VAR($p$) model for the levels,
+
+$$
+\y_t = \cons + \Phib_1 \y_{t-1} + \cdots + \Phib_p \y_{t-p} + \eps_t .
+$$ {#eq-var-levels}
+
+Subtracting $\y_{t-1}$ from both sides and rearranging the lags gives the equivalent form
+
+$$
+\Delta \y_t = \cons + \boldsymbol{\Pi} \y_{t-1} + \sum_{i=1}^{p-1} \Gam_i \Delta \y_{t-i} + \eps_t ,
+$$ {#eq-vecm}
+
+where
+
+$$
+\boldsymbol{\Pi} = -(\I_k - \Phib_1 - \cdots - \Phib_p), \qquad
+\Gam_i = -(\Phib_{i+1} + \cdots + \Phib_p) .
+$$ {#eq-pi-gamma}
+
+No restriction has been imposed, so @eq-vecm is simply another way of writing @eq-var-levels [@lutkepohl2005, ch. 6]. The left-hand side and the lagged differences are I(0) when the variables are I(1). Hence, $\boldsymbol{\Pi} \y_{t-1}$ must also be I(0), and the rank of $\boldsymbol{\Pi}$ determines what this implies. There are three cases.
+
+-   **Rank $k$.** $\boldsymbol{\Pi}$ is invertible, so $\y_{t-1}$ itself must be stationary. The variables are I(0), and a VAR in levels is appropriate.
+-   **Rank 0.** $\boldsymbol{\Pi} = \boldsymbol{0}$, so the levels do not enter @eq-vecm. The variables are I(1) but not cointegrated, and a VAR in differences, as used in Part II, is appropriate.
+-   **Rank $r$ with $0 < r < k$.** $\boldsymbol{\Pi}$ can be written as
+
+$$
+\boldsymbol{\Pi} = \boldsymbol{\alpha} \boldsymbol{\beta}' ,
+$$ {#eq-alpha-beta}
+
+where $\boldsymbol{\alpha}$ and $\boldsymbol{\beta}$ are $k \times r$ matrices of full column rank. The $r$ columns of $\boldsymbol{\beta}$ are the **cointegrating vectors**, so $\boldsymbol{\beta}' \y_{t-1}$ contains $r$ stationary deviations from long-run equilibrium. The matrix $\boldsymbol{\alpha}$ contains the **adjustment coefficients**, which describe how each variable responds to each deviation. This is the VECM, and it is the multivariate form of the error correction model in @eq-ecm. The number $r$ is called the **cointegrating rank**, and the system then contains $k - r$ common stochastic trends.
+
+The connection with @sec-var is direct. A VAR has a unit root when $\det(\I_k - \Phib_1 z - \cdots - \Phib_p z^p) = 0$ at $z = 1$, which is the same as $\det(\boldsymbol{\Pi}) = 0$. Hence, a reduced rank of $\boldsymbol{\Pi}$ is the same as a unit root in the VAR, and a VAR with cointegrating rank $r$ has exactly $k - r$ eigenvalues of the companion matrix equal to one.
+
+```{r}
+#| label: tbl-pi
+#| tbl-cap: "The matrix Pi computed from an unrestricted VAR(2) model for the log levels, with a constant and impulse dummies for March to June 2020."
+
+var2_lev <- vars::VAR(L, p = 2, type = "const", exogen = dum)
+B <- vars::Bcoef(var2_lev)
+Pi_hat <- -(diag(3) - B[, 1:3] - B[, 4:6])
+dimnames(Pi_hat) <- list(colnames(L), paste0(colnames(L), "(t-1)"))
+knitr::kable(Pi_hat, digits = 3)
+
+mod_lev <- sort(Mod(vars::roots(var2_lev)), decreasing = TRUE)
+```
+
+@tbl-pi computes $\boldsymbol{\Pi}$ from an unrestricted VAR(2) model in levels. In a sample, the estimate always has full rank because of sampling error, so the rank cannot be read from the matrix itself. Nevertheless, it can be observed that the first row is much larger than the others, which suggests that mining responds most strongly to the lagged levels. The moduli of the eigenvalues of the companion matrix are `r paste(f3(mod_lev), collapse = ", ")`. The largest is very close to one and the second is `r f3(mod_lev[2])`. Whether these are unit roots, and therefore how many cointegrating vectors there are, is decided by the tests in the next section.
 
 ## Johansen trace and maximum eigenvalue tests
 
+@johansen1988 and @johansen1991 estimated @eq-vecm by Gaussian maximum likelihood subject to the restriction $\operatorname{rank}(\boldsymbol{\Pi}) = r$. The method first regresses $\Delta \y_t$ and $\y_{t-1}$ on the lagged differences and the deterministic terms, and then computes the **canonical correlations** between the two sets of residuals. The squared canonical correlations $\hat{\lambda}_1 > \hat{\lambda}_2 > \cdots > \hat{\lambda}_k$ are the eigenvalues of the problem. A large $\hat{\lambda}_i$ means that a linear combination of the levels is strongly related to the changes, which is what happens when a cointegrating relationship is present. The corresponding eigenvectors are the estimates of the cointegrating vectors.
+
+Two likelihood ratio statistics are based on these eigenvalues. The **trace statistic** tests $H_0: r \le r_0$ against $H_1: r > r_0$,
+
+$$
+\lambda_{\text{trace}}(r_0) = -T \sum_{i=r_0+1}^{k} \log(1 - \hat{\lambda}_i) ,
+$$ {#eq-trace}
+
+and the **maximum eigenvalue statistic** tests $H_0: r = r_0$ against $H_1: r = r_0 + 1$,
+
+$$
+\lambda_{\max}(r_0) = -T \log(1 - \hat{\lambda}_{r_0+1}) .
+$$ {#eq-maxeig}
+
+The tests are applied in sequence, starting with $r_0 = 0$. The first hypothesis that is not rejected gives the estimated rank. Neither statistic has a $\chi^2$ distribution. Their limiting distributions are functions of Brownian motions and depend on the deterministic terms, and the critical values used in R are those tabulated by @osterwald1992.
+
+The lag order is chosen first. @tbl-johansen uses $K = 2$ lags in levels, which corresponds to one lagged difference in @eq-vecm. This is because the SC and HQ criteria computed for the VAR in levels both choose one lag, and the `ca.jo()` function from the `urca` package [@pkg-urca] requires at least two.
+
+```{r}
+#| label: tbl-johansen
+#| tbl-cap: "Johansen tests for the log levels of the three series, with K = 2, an unrestricted constant and impulse dummies for March to June 2020."
+
+lag_sel <- vars::VARselect(L, lag.max = 8, type = "const", exogen = dum)$selection
+
+jo_trace <- ca.jo(L, type = "trace", ecdet = "none", K = 2, dumvar = dum)
+jo_eigen <- ca.jo(L, type = "eigen", ecdet = "none", K = 2, dumvar = dum)
+
+# ca.jo() lists the hypotheses from r <= 2 down to r = 0, so rev() puts r = 0 first
+jtab <- data.frame(
+  H0 = c("$r = 0$", "$r \\le 1$", "$r \\le 2$"),
+  eig = jo_trace@lambda,
+  trace = rev(jo_trace@teststat), trace_cv = rev(jo_trace@cval[, "5pct"]),
+  maxeig = rev(jo_eigen@teststat), maxeig_cv = rev(jo_eigen@cval[, "5pct"])
+)
+knitr::kable(jtab, digits = 3, row.names = FALSE, align = "lrrrrr",
+             col.names = c("Null hypothesis", "Eigenvalue", "Trace", "5% critical value",
+                           "Max eigenvalue", "5% critical value"))
+```
+
+The trace statistic for $r = 0$ is `r f2(jtab$trace[1])`, which exceeds the 5% critical value of `r f2(jtab$trace_cv[1])`, so the hypothesis of no cointegration is rejected. The statistic for $r \le 1$ is `r f2(jtab$trace[2])`, which is below its critical value of `r f2(jtab$trace_cv[2])`. Hence, the trace test concludes that $r = 1$, and the maximum eigenvalue test reaches the same conclusion. The three I(1) series therefore share one long-run relationship and are driven by two common stochastic trends. With $k = 3$ and $r = 1$, the VAR should have two unit roots. In @tbl-pi, the two largest moduli of the unrestricted model are `r f3(mod_lev[1])` and `r f3(mod_lev[2])`, and the test indicates that neither is significantly different from one.
+
+Small samples deserve caution. The Johansen tests are based on asymptotic critical values and tend to reject too often when $T$ is small relative to the number of parameters. @cavaliere2012 proposed a bootstrap version of the trace test that corrects this, and @bykhovskaya2022 studied the opposite situation in which the number of variables is large. @tbl-lag-sensitivity shows that the lag order matters for the IPI data.
+
+```{r}
+#| label: tbl-lag-sensitivity
+#| tbl-cap: "Sensitivity of the Johansen results to the number of lags K in levels. The 5% critical values are those in @tbl-johansen. The cointegrating vector is normalised on electricity."
+
+sens <- t(sapply(2:6, function(K) {
+  j <- ca.jo(L, type = "trace", ecdet = "none", K = K, dumvar = dum)
+  b <- j@V[, 1] / j@V[3, 1]
+  c(K = K, r0 = rev(j@teststat)[1], r1 = rev(j@teststat)[2],
+    mining = -b[1], manuf = -b[2])
+}))
+knitr::kable(sens, digits = c(0, 2, 2, 3, 3), row.names = FALSE, align = "rrrrr",
+             col.names = c("K", "Trace, $r = 0$", "Trace, $r \\le 1$",
+                           "Coefficient on mining", "Coefficient on manufacturing"))
+```
+
+```{r}
+#| label: cv-check
+#| include: false
+
+cv_r0 <- rev(jo_trace@cval[, "5pct"])[1]
+cv_r1 <- rev(jo_trace@cval[, "5pct"])[2]
+cv10_r0 <- rev(jo_trace@cval[, "10pct"])[1]
+```
+
+With $K = 2$, the evidence for one cointegrating vector is strong. With three or more lags, the trace statistic for $r = 0$ falls below the 5% critical value of `r f2(cv_r0)`. With $K = 3$ it is still above the 10% critical value of `r f2(cv10_r0)`, but with four or more lags it is not. It is important to note that the estimated cointegrating vector hardly changes with $K$. This suggests that the relationship itself is stable, and that the weaker test results with more lags reflect the loss of power that occurs when many short-run parameters are estimated from 131 observations. In practice, a researcher should report such sensitivity rather than choose the lag order that gives the preferred answer.
+
 ## Deterministic terms
+
+The constant in @eq-vecm can play two roles. Part of it may lie inside the cointegrating relationship, where it gives the equilibrium a non-zero mean. The rest lies outside, where it produces a linear trend in the levels. The same applies to a linear trend term. @johansen1995 [ch. 5--6] distinguished five cases, which are listed in @tbl-cases-list.
+
+| Case | Deterministic terms | Levels of the data | Cointegrating relation | `ca.jo()` setting |
+|:---|:---|:---|:---|:---|
+| 1 | None | No trend, zero mean | Zero mean | – |
+| 2 | Restricted constant | No trend | Non-zero mean | `ecdet = "const"` |
+| 3 | Unrestricted constant | Linear trend | Non-zero mean | `ecdet = "none"` |
+| 4 | Restricted trend | Linear trend | Linear trend | `ecdet = "trend"` |
+| 5 | Unrestricted trend | Quadratic trend | Linear trend | – |
+
+: The five cases of deterministic terms in a VECM. Cases 1 and 5 are rarely appropriate for economic data. {#tbl-cases-list}
+
+The choice should be guided first by the data. Series with a clear upward trend, such as manufacturing and electricity in @fig-levels, require case 3 or case 4. Case 2 implies that the levels have no trend, which is not plausible here. Case 4 allows the equilibrium relationship itself to drift over time, and is used when the deviation between the series is expected to trend, for example because of different rates of technological progress. @tbl-cases compares the trace tests for the three relevant cases.
+
+```{r}
+#| label: tbl-cases
+#| tbl-cap: "Trace statistics under three deterministic specifications, with K = 2 and impulse dummies for March to June 2020. The 5% critical value is in brackets."
+
+cases <- c(`Case 2: restricted constant` = "const",
+           `Case 3: unrestricted constant` = "none",
+           `Case 4: restricted trend` = "trend")
+case_tab <- t(sapply(cases, function(ec) {
+  j <- ca.jo(L, type = "trace", ecdet = ec, K = 2, dumvar = dum)
+  sprintf("%.2f (%.2f)", rev(j@teststat), rev(j@cval[, "5pct"]))
+}))
+knitr::kable(case_tab, col.names = c("$r = 0$", "$r \\le 1$", "$r \\le 2$"), align = "rrr")
+```
+
+Cases 2 and 3 both lead to $r = 1$. Case 4 rejects $r \le 1$ as well and suggests $r = 2$. @johansen1992 showed that the rank and the deterministic terms can be chosen together by testing from the most restrictive model to the least restrictive one, which is often called the **Pantula principle**. Starting from $r = 0$, the hypothesis is tested under cases 2, 3 and 4 in turn, then $r \le 1$ under cases 2, 3 and 4, and so on, and the first hypothesis that is not rejected is selected. Since case 2 is excluded by the trend in the data, this procedure stops at $r \le 1$ under case 3. Hence, case 3 with $r = 1$ is used in the rest of the chapter. A second stationary relationship with a deterministic trend, as suggested by case 4, would mean that two of the series grow apart at a constant rate, and this is left as an exercise.
 
 ## Estimation and interpretation
 
+Given $r$, the maximum likelihood estimates of $\boldsymbol{\beta}$ are the first $r$ eigenvectors from the Johansen procedure. As in @sec-cointegration, $\boldsymbol{\beta}$ is identified only up to scale, so one element is normalised to one. Once $\boldsymbol{\beta}$ is fixed, $\boldsymbol{\alpha}$, the $\Gam_i$ and the constant are obtained by OLS applied to @eq-vecm with $\boldsymbol{\beta}' \y_{t-1}$ as a regressor [@lutkepohl2005, ch. 7; @pfaff2008book, ch. 8].
+
+```{r}
+#| label: vecm-estimates
+
+vecm <- cajorls(jo_trace, r = 1)
+
+# re-normalise so that the coefficient on electricity is one
+scale_e <- vecm$beta["Electricity.l2", 1]
+beta_e  <- vecm$beta[, 1] / scale_e
+alpha_e <- coef(vecm$rlm)["ect1", ] * scale_e
+
+# likelihood ratio tests on beta
+H_nomining <- matrix(c(0, 1, 0,  0, 0, 1), 3, 2)
+H_equal    <- matrix(c(1, 1, 0,  0, 0, 1), 3, 2)
+lr_nomining <- blrtest(jo_trace, H = H_nomining, r = 1)
+lr_equal    <- blrtest(jo_trace, H = H_equal, r = 1)
+beta_equal  <- lr_equal@V[, 1] / lr_equal@V[3, 1]
+
+# likelihood ratio tests of weak exogeneity, alpha_i = 0
+wex <- sapply(1:3, function(i) {
+  A <- diag(3)[, -i]
+  t <- alrtest(jo_trace, A = A, r = 1)
+  c(stat = t@teststat, p = t@pval[1])
+})
+```
+
+With electricity normalised to one, the estimated long-run relationship is
+
+$$
+\text{Electricity}_t = `r f3(-beta_e[1])` \, \text{Mining}_t + `r f3(-beta_e[2])` \, \text{Manufacturing}_t + \text{constant} + \text{deviation}_t .
+$$ {#eq-beta-ipi}
+
+Restrictions on $\boldsymbol{\beta}$ can be tested by likelihood ratio tests, which have $\chi^2$ distributions once $r$ is fixed [@johansen1991; @johansen1995]. Two restrictions are of interest. The first excludes mining, so that the relationship involves electricity and manufacturing only, as in the Engle-Granger regression of @sec-cointegration. The test statistic is `r f2(lr_nomining@teststat)` with $p$ `r ifelse(lr_nomining@pval[1] < 0.001, "< 0.001", paste("=", f3(lr_nomining@pval[1])))`, so mining cannot be excluded. This agrees with the $P_z$ test in @sec-limits-eg. The second restriction gives mining and manufacturing equal coefficients. Its statistic is `r f2(lr_equal@teststat)` with $p = `r f3(lr_equal@pval[1])`$, so it is not rejected, and the restricted estimate of the common coefficient is `r f3(-beta_equal[1])`. Hence, the data are consistent with a long-run relationship in which electricity output follows the combined output of mining and manufacturing, with the two sections weighted equally.
+
+```{r}
+#| label: tbl-alpha
+#| tbl-cap: "Adjustment coefficients for the cointegrating relationship normalised on electricity, and likelihood ratio tests of weak exogeneity (alpha equal to zero), each with one degree of freedom."
+
+knitr::kable(data.frame(
+  Equation = colnames(L),
+  alpha = f3(alpha_e),
+  LR = f2(wex["stat", ]),
+  p = fp(wex["p", ])
+), row.names = FALSE, align = "lrrr",
+col.names = c("Equation", "Adjustment coefficient", "LR statistic", "p-value"))
+```
+
+@tbl-alpha gives the adjustment coefficients. The deviation in @eq-beta-ipi is positive when electricity is above its long-run value. A positive $\alpha$ for mining and manufacturing therefore means that these two series rise to close the gap. The coefficient is `r f3(alpha_e[1])` for mining and `r f3(alpha_e[2])` for manufacturing, and both are significant. On the other hand, the coefficient for electricity is `r f3(alpha_e[3])` with $p = `r f3(wex["p", 3])`$, so electricity is weakly exogenous. It does not respond to the disequilibrium, and the adjustment is carried out by mining and, to a smaller extent, by manufacturing.
+
+This result differs from @tbl-ecm, in which electricity adjusted towards manufacturing. The difference arises because the Engle-Granger relationship omitted mining, which the system estimates show to be part of the equilibrium. A single-equation model that assumed manufacturing to be weakly exogenous, and placed electricity on the left-hand side, reached a different conclusion about which variable adjusts. This illustrates why the system approach is preferred when there are more than two variables.
+
+```{r}
+#| label: fig-ect
+#| fig-cap: "The estimated deviation from the long-run relationship in @eq-beta-ipi, demeaned. The shaded months are March to June 2020."
+#| fig-height: 3
+
+ect <- as.vector(L %*% beta_e)
+tibble(Month = month, ect = ect - mean(ect)) |>
+  ggplot(aes(as.Date(Month), ect)) +
+  annotate("rect", xmin = as.Date("2020-03-01"), xmax = as.Date("2020-06-30"),
+           ymin = -Inf, ymax = Inf, fill = "grey90") +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_line(colour = blue, linewidth = 0.6) +
+  labs(x = NULL, y = "Deviation")
+```
+
+@fig-ect shows the deviation over time. It fluctuates around zero without a trend, which is consistent with stationarity, and its largest movements occur in 2020, when manufacturing and mining fell much more than electricity, and in May 2025, when mining fell sharply. Combining @eq-beta-ipi with @tbl-alpha, the deviation follows approximately an AR(1) process with coefficient $1 + \boldsymbol{\beta}'\boldsymbol{\alpha} = `r f2(1 + sum(beta_e * alpha_e))`$. Hence, about half of a deviation is removed within one month, mostly through the response of mining.
+
+```{r}
+#| label: vecm-diagnostics
+
+vec_var <- vars::vec2var(jo_trace, r = 1)
+pt <- vars::serial.test(vec_var, lags.pt = 12, type = "PT.adjusted")
+bg <- vars::serial.test(vec_var, lags.bg = 4, type = "BG")
+arch <- vars::arch.test(vec_var, lags.multi = 5)
+```
+
+The residuals should be checked in the same way as those of a VAR in @sec-estimation. The function `vec2var()` converts the VECM into the equivalent VAR in levels with the rank restriction imposed, so that the tests of @sec-estimation can be applied. The adjusted portmanteau test with 12 lags gives $p = `r f3(pt$serial$p.value)`$ and the LM test with 4 lags gives $p$ `r ifelse(bg$serial$p.value < 0.001, "< 0.001", paste("=", f3(bg$serial$p.value)))`, while the multivariate ARCH test gives $p = `r f3(arch$arch.mul$p.value)`$. Hence, some serial correlation remains in the residuals, and it was not removed by using more lags (results not shown). This may be due to the large outliers in June 2021 for electricity and in May 2025 for mining, which were also found in @sec-estimation. Adding impulse dummies for these months is a natural next step, which is left as an exercise.
+
+The VECM can also be used for impulse response analysis, as in @sec-interpreting. The main difference is that, in a cointegrated system, a shock can have a permanent effect on the levels, because the system contains $k - r$ stochastic trends. Identifying which shocks are permanent and which are transitory is discussed in @sec-svar.
+
 ## Forecasting with a VECM
+
+A VECM is forecast by converting it to the VAR in levels with the rank restriction imposed, and then applying the recursion of @sec-forecasting. Because the restriction $\boldsymbol{\Pi} = \boldsymbol{\alpha} \boldsymbol{\beta}'$ is imposed, the forecasts of the three series do not drift apart. In the long run they follow the cointegrating relationship, whereas the forecasts from a VAR in differences ignore it.
+
+```{r}
+#| label: fig-vecm-forecast
+#| fig-cap: "Forecasts of the log levels for December 2025 to November 2027 from the VECM with r = 1, with 95% forecast intervals. The data from January 2022 are shown."
+#| fig-height: 5.5
+
+H <- 24
+no_dum <- matrix(0, H, 4, dimnames = list(NULL, colnames(dum)))
+fc_vecm <- predict(vec_var, n.ahead = H, dumvar = no_dum)
+
+fc_month <- month[n] + 1:H
+fc_tab <- bind_rows(lapply(colnames(L), function(v) {
+  f <- fc_vecm$fcst[[v]]
+  tibble(Month = fc_month, Section = v, mean = f[, "fcst"], lower = f[, "lower"], upper = f[, "upper"])
+}))
+hist_tab <- tibble(Month = rep(month, 3), Section = rep(colnames(L), each = n), y = as.vector(L)) |>
+  filter(Month >= yearmonth("2022 Jan"))
+
+ggplot() +
+  geom_ribbon(data = fc_tab, aes(as.Date(Month), ymin = lower, ymax = upper), fill = orange, alpha = 0.2) +
+  geom_line(data = fc_tab, aes(as.Date(Month), mean), colour = orange, linewidth = 0.7) +
+  geom_line(data = hist_tab, aes(as.Date(Month), y), colour = blue, linewidth = 0.6) +
+  facet_wrap(~ factor(Section, levels = colnames(L)), ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "100 log(index)")
+```
+
+The forecasts in @fig-vecm-forecast continue the recent trends of manufacturing and electricity, and the intervals widen with the horizon, as expected for I(1) series. At short horizons, mining has the widest intervals, because its monthly growth rate is the most volatile of the three. At longer horizons, however, the three intervals become similar in width. This is because mining adjusts towards the long-run relationship, so part of each mining shock is corrected, while the two common stochastic trends drive the long-run uncertainty of all three series.
+
+@engle1987yoo showed that imposing cointegration has its main benefit at long horizons, because it is the long-run relationship that the restriction describes. At short horizons, the forecasts from a VECM, a VAR in levels and a VAR in differences are often similar. @hoffman1996 compared the forecasts of a VECM with those of a VAR in differences and a VAR in levels for a system that included a money demand relationship. @tbl-vecm-holdout compares the VECM with a VAR(1) in differences, which ignores cointegration, and with a random walk with drift. All three models are estimated on data up to November 2024 and forecast the 12 months to November 2025.
+
+```{r}
+#| label: tbl-vecm-holdout
+#| tbl-cap: "Root mean squared error of forecasts of the log levels for December 2024 to November 2025, made in November 2024 for horizons 1 to 12. The smallest value for each series is in bold."
+
+h <- 12
+train <- 1:(n - h)
+test  <- L[-train, ]
+no_dum12 <- matrix(0, h, 4, dimnames = list(NULL, colnames(dum)))
+
+# VECM with r = 1, re-estimated on the training data
+jo_train <- ca.jo(L[train, ], type = "trace", ecdet = "none", K = 2, dumvar = dum[train, ])
+fc1 <- predict(vars::vec2var(jo_train, r = 1), n.ahead = h, dumvar = no_dum12)
+f_vecm <- sapply(fc1$fcst, function(x) x[, "fcst"])
+
+# VAR(1) in differences, ignoring cointegration
+dL_train <- diff(L[train, ])
+var_d <- vars::VAR(dL_train, p = 1, type = "const", exogen = dum[train, ][-1, ])
+fc2 <- predict(var_d, n.ahead = h, dumvar = no_dum12)
+f_vard <- sweep(apply(sapply(fc2$fcst, function(x) x[, "fcst"]), 2, cumsum), 2, L[max(train), ], "+")
+
+# random walk with drift
+f_rw <- t(sapply(1:h, function(i) L[max(train), ] + i * colMeans(dL_train)))
+
+rmse <- rbind(VECM = sqrt(colMeans((test - f_vecm)^2)),
+              `VAR in differences` = sqrt(colMeans((test - f_vard)^2)),
+              `Random walk with drift` = sqrt(colMeans((test - f_rw)^2)))
+rmse_fmt <- apply(rmse, 2, function(col) {
+  out <- f2(col); out[which.min(col)] <- paste0("**", out[which.min(col)], "**"); out
+})
+rownames(rmse_fmt) <- rownames(rmse)
+knitr::kable(rmse_fmt, align = "rrr")
+```
+
+The results in @tbl-vecm-holdout are mixed. The VECM has the smallest error for mining, but the VAR in differences is better for manufacturing and the random walk with drift is better for electricity. None of the models is best for all three series. Two points should be kept in mind when interpreting this result. Firstly, the comparison is based on a single forecast origin and 12 horizons, so the errors are strongly correlated and the differences are unlikely to be significant. Secondly, the benefit of imposing cointegration found by @engle1987yoo appears mainly at horizons longer than 12 months. A rolling evaluation over several origins, as in @sec-forecasting, would give a more reliable comparison, and is left as an exercise. Hence, the main value of the VECM for these data lies in what it reveals about the long-run relationship and the adjustment process, rather than in better short-term forecasts.
 
 ## Summary
 
+-   A VAR in levels can be rewritten as a VECM without any restriction. The rank of $\boldsymbol{\Pi}$ distinguishes between a stationary VAR, a VAR in differences and a cointegrated system.
+-   With cointegrating rank $r$, $\boldsymbol{\Pi} = \boldsymbol{\alpha} \boldsymbol{\beta}'$, where $\boldsymbol{\beta}$ contains the long-run relationships and $\boldsymbol{\alpha}$ the adjustment coefficients.
+-   The Johansen trace and maximum eigenvalue tests determine $r$. Their critical values depend on the deterministic terms, and the results can be sensitive to the lag order in small samples.
+-   For the IPI, one cointegrating relationship links electricity to mining and manufacturing with equal weights. Electricity is weakly exogenous, and mining does most of the adjusting.
+-   The system results differ from the single-equation results of @sec-cointegration, because the Engle-Granger relationship omitted mining.
+-   A VECM keeps the forecasts of the series together in the long run. Over a 12-month hold-out, it did not outperform simpler models for all series.
+
 ## Exercises
+
+1.  Derive @eq-vecm from @eq-var-levels for $p = 2$, and show that $\boldsymbol{\Pi} = -(\I_k - \Phib_1 - \Phib_2)$ and $\Gam_1 = -\Phib_2$.
+
+2.  For a bivariate VECM with $\boldsymbol{\beta} = (1, -1)'$ and $\boldsymbol{\alpha} = (-0.2, 0.1)'$, write $\boldsymbol{\Pi}$ and show that its rank is one. Interpret the two adjustment coefficients.
+
+3.  Using the eigenvalues in @tbl-johansen and $T = 129$, verify the trace statistic for $r \le 1$ from @eq-trace.
+
+4.  Repeat @tbl-johansen with the restricted trend (case 4) and $r = 2$. Normalise the two cointegrating vectors and discuss whether they have a sensible interpretation.
+
+5.  Add impulse dummies for June 2021 and May 2025 to the VECM. Report the trace statistics, the residual tests and the adjustment coefficients, and compare them with those in this chapter.
+
+6.  Test the joint hypothesis that mining and manufacturing have equal coefficients in $\boldsymbol{\beta}$ and that electricity is weakly exogenous. (Hint: the function `ablrtest()` in `urca` tests restrictions on $\boldsymbol{\alpha}$ and $\boldsymbol{\beta}$ together.)
+
+7.  Extend @tbl-vecm-holdout to a rolling evaluation with forecast origins from November 2022 to November 2024, re-estimating each model at every origin, and report the RMSE at horizons 1, 6 and 12.
 
 ## Sources and further reading {.unnumbered}
 
@@ -23,6 +382,7 @@
 | Deterministic terms | @juselius2006 [ch. 6]; @lutkepohl2005 [ch. 8] | @johansen1992 |
 | Estimation and interpretation | @lutkepohl2005 [ch. 7]; @pfaff2008book [ch. 8]; @juselius2006 [ch. 7] | @pfaff2008; @juselius2021 |
 | Forecasting with a VECM | @lutkepohl2005 [ch. 6--7] | @engle1987yoo; @hoffman1996; @smeekes2020 |
+| Computation in R | @pfaff2008book [ch. 8] | @pkg-urca; @pkg-vars |
 
 ## References {.unnumbered}
 
