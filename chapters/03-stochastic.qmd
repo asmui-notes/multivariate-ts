@@ -1,0 +1,378 @@
+# Vector Stochastic Processes {#sec-stochastic}
+
+{{< include ../_notation.qmd >}}
+
+Set up the R programming environment for Chapter 3.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+
+blue <- "#257de0"
+
+# monthly growth of the IPI by section, in percent
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month[-1]
+G     <- 100 * diff(log(as.matrix(ipi_wide[, -1])))
+```
+
+This chapter extends the univariate concepts of mean, variance, autocovariance and white noise to a vector of series. The main change is that each scalar quantity is replaced by a vector or a matrix. These quantities are the basis of the VAR model in @sec-var, and the portmanteau test at the end of the chapter is used again for checking the residuals in @sec-estimation.
+
+## Mean vector and covariance matrices
+
+Let $\y_t = (y_{1t}, \ldots, y_{kt})'$ be a vector time series. Its **mean vector** is
+
+$$
+\bmu_t = \E(\y_t) = \begin{pmatrix} \E(y_{1t}) \\ \vdots \\ \E(y_{kt}) \end{pmatrix}.
+$$ {#eq-mean}
+
+The **autocovariance matrix** at lag $h$ is the $k \times k$ matrix
+
+$$
+\Gam_t(h) = \Cov(\y_t, \y_{t-h}) = \E\!\left[(\y_t - \bmu_t)(\y_{t-h} - \bmu_{t-h})'\right].
+$$ {#eq-autocov}
+
+For $k = 2$ and a process whose moments do not depend on $t$, the matrix is
+
+$$
+\Gam(h) =
+\begin{pmatrix}
+\gamma_{11}(h) & \gamma_{12}(h) \\
+\gamma_{21}(h) & \gamma_{22}(h)
+\end{pmatrix},
+\qquad
+\gamma_{ij}(h) = \Cov(y_{it},\, y_{j,t-h}).
+$$ {#eq-gamma2}
+
+The diagonal elements are the autocovariances of each series. The off-diagonal elements are the cross-covariances between different series. When $h = 0$, the matrix $\Gam(0)$ is the ordinary covariance matrix, with the variances on its diagonal. It is symmetric and positive semi-definite.
+
+## Weak stationarity
+
+A vector process $\{\y_t\}$ is **weakly stationary** if its first two moments do not change over time [@lutkepohl2005, ch. 2; @tsay2014, ch. 1]. The conditions are:
+
+1.  **Constant mean:** $\E(\y_t) = \bmu$ for all $t$.
+2.  **Finite and constant covariance:** $\Var(\y_t) = \Gam(0)$ for all $t$, with finite elements.
+3.  **Autocovariance depends only on the lag:** $\Cov(\y_t, \y_{t-h}) = \Gam(h)$ for all $t$ and every $h$.
+
+These conditions are stronger than requiring each series to be stationary separately. The third condition also applies to the cross-covariances. Hence, every component of a stationary vector process is stationary, but the reverse is not always true. If the relationship between two stationary series changes over time, they are not jointly stationary.
+
+In the univariate case, the autocovariance is symmetric, where $\gamma(h) = \gamma(-h)$. This property does not hold for $\Gam(h)$ when $k > 1$. Instead,
+
+$$
+\Gam(-h) = \Gam(h)' .
+$$ {#eq-gamma-transpose}
+
+This result follows from stationarity, since
+
+$$
+\begin{aligned}
+\gamma_{ij}(-h) &= \Cov(y_{it},\, y_{j,t+h}) \\
+                &= \Cov(y_{j,t+h},\, y_{it}) \\
+                &= \Cov(y_{jt},\, y_{i,t-h}) = \gamma_{ji}(h).
+\end{aligned}
+$$
+
+Therefore, it is sufficient to study $\Gam(h)$ for $h \geq 0$. All of the information about negative lags is contained in the transpose.
+
+## Cross-correlation matrices
+
+The size of the covariances depends on the units of measurement. To remove the units, let $\D$ be the diagonal matrix of standard deviations,
+
+$$
+\D = \operatorname{diag}\!\left(\sqrt{\gamma_{11}(0)}, \ldots, \sqrt{\gamma_{kk}(0)}\right).
+$$
+
+The **cross-correlation matrix (CCM)** at lag $h$ is
+
+$$
+\Rho(h) = \D^{-1}\, \Gam(h)\, \D^{-1},
+\qquad
+\rho_{ij}(h) = \frac{\gamma_{ij}(h)}{\sqrt{\gamma_{ii}(0)\,\gamma_{jj}(0)}} .
+$$ {#eq-ccm}
+
+The element $\rho_{ij}(h)$ is the correlation between $y_{it}$ and $y_{j,t-h}$. Hence, for $h > 0$, the row represents the variable at the current time, and the column represents the variable in the past:
+
+| Pattern for some $h > 0$ | Interpretation |
+|:---|:---|
+| $\rho_{ij}(h) = 0$ and $\rho_{ji}(h) = 0$ for all $h \ge 0$ | Series $i$ and $j$ are uncorrelated at all lags |
+| $\rho_{ij}(h) = 0$ and $\rho_{ji}(h) = 0$ for all $h > 0$, but $\rho_{ij}(0) \neq 0$ | Only a contemporaneous relationship |
+| $\rho_{ij}(h) \neq 0$ for some $h > 0$, but $\rho_{ji}(h) = 0$ for all $h > 0$ | Series $j$ leads series $i$ |
+| $\rho_{ij}(h) \neq 0$ and $\rho_{ji}(h) \neq 0$ for some $h > 0$ | Feedback between the series |
+
+: Linear relationships shown by the cross-correlation matrices, following @tsay2014 [ch. 1] {#tbl-ccm-patterns}
+
+For a sample of size $T$, the estimators are
+
+$$
+\hat{\Gam}(h) = \frac{1}{T} \sum_{t=h+1}^{T} (\y_t - \bar{\y})(\y_{t-h} - \bar{\y})',
+\qquad
+\hat{\Rho}(h) = \hat{\D}^{-1}\, \hat{\Gam}(h)\, \hat{\D}^{-1} .
+$$ {#eq-sample-ccm}
+
+The function below follows @eq-sample-ccm directly.
+
+```{r}
+#| label: ccm
+
+Gamma_hat <- function(y, h) {
+  y <- scale(as.matrix(y), center = TRUE, scale = FALSE)
+  n <- nrow(y)
+  crossprod(y[(h + 1):n, , drop = FALSE], y[1:(n - h), , drop = FALSE]) / n
+}
+
+ccm <- function(y, h) {
+  d <- 1 / sqrt(diag(Gamma_hat(y, 0)))
+  R <- diag(d) %*% Gamma_hat(y, h) %*% diag(d)
+  dimnames(R) <- list(colnames(y), paste0(colnames(y), "(t-", h, ")"))
+  R
+}
+
+round(ccm(G, 0), 2)
+round(ccm(G, 1), 2)
+round(ccm(G, 2), 2)
+```
+
+The matrix at lag 0 is symmetric, whereas the matrices at lags 1 and 2 are not. With $T = `r nrow(G)`$, the approximate limits are $\pm 2/\sqrt{T} = \pm `r sprintf("%.2f", 2 / sqrt(nrow(G)))`$. At lag 1, the correlation between manufacturing and the previous value of electricity is `r sprintf("%.2f", ccm(G, 1)["Manufacturing", 3])`, which is the same value found in @fig-ccf-ipi.
+
+Reading many matrices of numbers is difficult, therefore a plot is usually preferred. @fig-ccm arranges the correlations in the same positions as the elements of $\hat{\Rho}(h)$.
+
+```{r}
+#| label: fig-ccm
+#| fig-cap: "Sample cross-correlation matrices of the IPI growth rates for lags 0 to 12. Rows show the variable at time t and columns show the variable at time t - h. Dashed lines are the approximate 95% limits."
+#| fig-width: 7
+#| fig-height: 5.5
+
+ccm_df <- bind_rows(lapply(0:12, function(h) {
+  R <- ccm(G, h)
+  data.frame(row = rep(colnames(G), times = 3),
+             col = rep(colnames(G), each = 3),
+             h = h, r = as.vector(R))
+})) |>
+  mutate(row = factor(row, levels = colnames(G)),
+         col = factor(paste("Past of", tolower(col)),
+                      levels = paste("Past of", tolower(colnames(G)))))
+
+ggplot(ccm_df, aes(h, r)) +
+  geom_hline(yintercept = 0, colour = "grey50") +
+  geom_hline(yintercept = c(-2, 2) / sqrt(nrow(G)), linetype = "dashed", colour = "grey40") +
+  geom_segment(aes(xend = h, yend = 0), colour = blue, linewidth = 0.9) +
+  facet_grid(row ~ col) +
+  scale_x_continuous(breaks = seq(0, 12, 4)) +
+  labs(x = "Lag h", y = "Correlation") +
+  theme(panel.grid.minor = element_blank(), panel.spacing = unit(0.8, "lines"))
+```
+
+The diagonal panels are the ordinary ACFs, and the off-diagonal panels are the cross-correlations. Most of the significant values appear at lags 0 to 2. This suggests that a multivariate model for these data will not need many lags, although the effect of 2020 should be kept in mind.
+
+## Vector white noise
+
+A vector process $\{\eps_t\}$ is called **vector white noise** if
+
+$$
+\E(\eps_t) = \boldsymbol{0}, \qquad
+\E(\eps_t \eps_t') = \Sig, \qquad
+\E(\eps_t \eps_{t-h}') = \boldsymbol{0} \;\text{ for } h \neq 0 ,
+$$ {#eq-whitenoise}
+
+where $\Sig$ is a positive definite matrix. It is the multivariate version of the error term in the ARIMA model. Many results also require $\eps_t$ to be independent over time or to follow a multivariate normal distribution, $\eps_t \sim N(\boldsymbol{0}, \Sig)$.
+
+It is important to note that $\Sig$ does not need to be diagonal. Vector white noise is uncorrelated *over time*, but its components may be correlated *with each other* at the same time. This feature has a major effect on interpretation. If $\varepsilon_{1t}$ and $\varepsilon_{2t}$ are correlated, a shock to the first variable normally occurs together with a shock to the second variable, and the effect of each one cannot be separated without further assumptions. This is the problem addressed by orthogonalisation in @sec-interpreting and by the structural VAR in @sec-svar.
+
+```{r}
+#| label: whitenoise
+
+set.seed(2025)
+Sigma <- matrix(c(1.0, 0.6,
+                  0.6, 1.0), 2, 2, byrow = TRUE)
+
+# if z ~ N(0, I) and P = chol(Sigma), then z %*% P has covariance matrix Sigma
+eps <- matrix(rnorm(2 * 500), ncol = 2) %*% chol(Sigma)
+colnames(eps) <- c("e1", "e2")
+
+round(ccm(eps, 0), 2)
+round(ccm(eps, 1), 2)
+```
+
+The two components are correlated at lag 0, but all correlations at lag 1 are within the limits of $\pm 2/\sqrt{500} = \pm 0.09$.
+
+## Moving average representation
+
+In the univariate case, a stationary AR process can be written as an infinite moving average of past errors. The same result holds for vectors. Apart from a part that can be predicted perfectly from its own past, a weakly stationary process can be represented as
+
+$$
+\y_t = \bmu + \sum_{i=0}^{\infty} \Psib_i\, \eps_{t-i},
+\qquad \Psib_0 = \I_k ,
+$$ {#eq-wold}
+
+where $\eps_t$ is vector white noise and the $\Psib_i$ are $k \times k$ matrices whose squared elements have a finite sum. This is known as the **Wold representation** [@hamilton1994, ch. 10; @lutkepohl2005, ch. 2].
+
+The representation is useful for two reasons. Firstly, the element in row $i$ and column $j$ of $\Psib_s$ gives the effect of a one-unit change in $\varepsilon_{jt}$ on $y_{i,t+s}$, with the other errors held at zero. Hence, the matrices $\Psib_s$ are the basis of the impulse response functions in @sec-interpreting. Secondly, the autocovariances can be obtained from them as
+
+$$
+\Gam(h) = \sum_{i=0}^{\infty} \Psib_{i+h}\, \Sig\, \Psib_i', \qquad h \geq 0 .
+$$ {#eq-gamma-ma}
+
+To illustrate, consider the first-order vector autoregression
+
+$$
+\y_t = \Phib_1 \y_{t-1} + \eps_t, \qquad
+\Phib_1 = \begin{pmatrix} 0.5 & 0.2 \\ 0.1 & 0.4 \end{pmatrix}.
+$$ {#eq-var1-example}
+
+Replacing $\y_{t-1}$ repeatedly by its own equation gives $\y_t = \eps_t + \Phib_1 \eps_{t-1} + \Phib_1^2 \eps_{t-2} + \cdots$, hence $\Psib_i = \Phib_1^i$. The sum converges because both eigenvalues of $\Phib_1$ are less than one in absolute value, as explained in @sec-var.
+
+```{r}
+#| label: ma-representation
+
+Phi <- matrix(c(0.5, 0.2,
+                0.1, 0.4), 2, 2, byrow = TRUE)
+
+eigen(Phi)$values
+
+# Gamma(0) from the moving average representation, truncated at 50 terms
+Psi    <- diag(2)
+Gamma0 <- matrix(0, 2, 2)
+for (i in 0:50) {
+  Gamma0 <- Gamma0 + Psi %*% Sigma %*% t(Psi)
+  Psi    <- Psi %*% Phi
+}
+round(Gamma0, 3)
+
+# the same matrix from the exact formula vec(Gamma0) = (I - Phi x Phi)^(-1) vec(Sigma)
+round(matrix(solve(diag(4) - kronecker(Phi, Phi), as.vector(Sigma)), 2, 2), 3)
+```
+
+Both methods give the same covariance matrix. The exact formula uses the Kronecker product and the vec operator, which are reviewed in @sec-matrix.
+
+## Portmanteau tests
+
+In univariate analysis, the Ljung-Box test examines whether the first $m$ autocorrelations are jointly zero [@ljung1978]. The multivariate version tests
+
+$$
+H_0: \Rho(1) = \Rho(2) = \cdots = \Rho(m) = \boldsymbol{0}
+\quad \text{against} \quad
+H_1: \Rho(h) \neq \boldsymbol{0} \text{ for some } 1 \leq h \leq m .
+$$
+
+The statistic given by @hosking1980 is
+
+$$
+Q_k(m) = T^2 \sum_{h=1}^{m} \frac{1}{T-h}\,
+\operatorname{tr}\!\left[ \hat{\Gam}(h)'\, \hat{\Gam}(0)^{-1}\, \hat{\Gam}(h)\, \hat{\Gam}(0)^{-1} \right],
+$$ {#eq-portmanteau}
+
+where $\operatorname{tr}$ denotes the trace of a matrix. For an observed series that satisfies $H_0$, $Q_k(m)$ approximately follows a chi-square distribution with $k^2 m$ degrees of freedom. When the test is applied to the residuals of a VAR($p$) model, the degrees of freedom become $k^2(m - p)$, because $k^2 p$ coefficients have been estimated. A similar statistic was derived by @li1981, while @mahdi2012 proposed a test based on the determinant of the residual autocorrelations, with improved power in their simulations.
+
+```{r}
+#| label: portmanteau
+
+portmanteau <- function(y, m, p = 0) {
+  n  <- nrow(y); k <- ncol(y)
+  G0 <- solve(Gamma_hat(y, 0))
+  Q  <- 0
+  for (h in 1:m) {
+    Gh <- Gamma_hat(y, h)
+    Q  <- Q + sum(diag(t(Gh) %*% G0 %*% Gh %*% G0)) / (n - h)
+  }
+  Q  <- n^2 * Q
+  df <- k^2 * (m - p)
+  data.frame(m = m, Q = Q, df = df, p_value = pchisq(Q, df, lower.tail = FALSE))
+}
+```
+
+The test is first applied to the simulated white noise and to the IPI growth rates.
+
+```{r}
+#| label: tbl-portmanteau
+#| tbl-cap: "Multivariate portmanteau tests for simulated white noise and the IPI growth rates"
+
+pm <- bind_rows(
+  `Simulated white noise` = bind_rows(lapply(c(4, 8, 12), \(m) portmanteau(eps, m))),
+  `IPI growth`            = bind_rows(lapply(c(4, 8, 12), \(m) portmanteau(G, m))),
+  .id = "Series"
+)
+
+pm |>
+  mutate(p_value = ifelse(p_value < 0.001, "< 0.001", sprintf("%.3f", p_value))) |>
+  knitr::kable(digits = 1, col.names = c("Series", "m", "Q", "df", "p-value"), align = "lrrrr")
+```
+
+As shown in @tbl-portmanteau, the null hypothesis is strongly rejected for the IPI growth rates at every value of $m$. This implies that the past values contain information that a multivariate model may use. For the simulated white noise, the null hypothesis is not rejected at $m = 4$ and $m = 8$. However, the p-value at $m = 12$ is `r sprintf("%.3f", pm$p_value[3])`, which is below 0.05 although the series is white noise by construction. This is a Type I error, and it is expected in about 5% of such tests. Hence, one significant result at a single value of $m$ should not be treated as strong evidence.
+
+Nevertheless, the earlier results showed that 2020 has a large influence. The test is therefore repeated for the periods before and after that year.
+
+```{r}
+#| label: tbl-portmanteau-sub
+#| tbl-cap: "Multivariate portmanteau tests with m = 4 for the IPI growth rates in two periods"
+
+pm_sub <- bind_rows(
+  `2015 to 2019` = portmanteau(G[year(month) <= 2019, ], 4),
+  `2021 onwards` = portmanteau(G[year(month) >= 2021, ], 4),
+  .id = "Period"
+)
+
+pm_sub |>
+  mutate(p_value = ifelse(p_value < 0.001, "< 0.001", sprintf("%.3f", p_value))) |>
+  knitr::kable(digits = 1, col.names = c("Period", "m", "Q", "df", "p-value"), align = "lrrrr")
+```
+
+The null hypothesis is not rejected for 2015 to 2019, but it is rejected from 2021 onwards. Hence, the serial dependence in the full sample is not constant over time. This may be due to the recovery after the pandemic, although the test itself does not identify the cause. It also indicates that a single model for the whole period should be checked for parameter stability, which is discussed in @sec-estimation.
+
+Three points should be considered when using the portmanteau test. Firstly, the result depends on $m$, hence several values should be reported. Secondly, the chi-square approximation may be poor when $T$ is small relative to $k^2 m$. Thirdly, a significant result shows that dependence exists, but it does not show which lag or which pair of series is responsible. For this purpose, the cross-correlation matrices should be examined.
+
+## Summary
+
+-   The mean and autocovariances of a vector process are described by the vector $\bmu$ and the matrices $\Gam(h)$.
+-   Weak stationarity requires the mean vector and all autocovariance matrices, including the cross-covariances, to be constant over time.
+-   In general $\Gam(h)$ is not symmetric. The relation $\Gam(-h) = \Gam(h)'$ is used instead.
+-   In $\Rho(h)$ with $h > 0$, the row is the current variable and the column is the past variable.
+-   Vector white noise is uncorrelated over time, but its components may be correlated at the same time.
+-   The Wold representation expresses a stationary process as a sum of past errors, and its coefficient matrices lead to the impulse responses.
+-   The multivariate portmanteau test examines whether several cross-correlation matrices are jointly zero.
+
+## Exercises
+
+1.  Let $\Gam(1) = \begin{pmatrix} 2.0 & 0.8 \\ 0.3 & 1.0 \end{pmatrix}$ and $\Gam(0) = \begin{pmatrix} 4 & 1 \\ 1 & 4 \end{pmatrix}$.
+    a.  Write down $\Gam(-1)$.
+    b.  Compute $\Rho(1)$.
+    c.  State the meaning of the element $\rho_{12}(1)$ in words.
+
+2.  Give an example of two series that are each weakly stationary but are not jointly weakly stationary.
+
+3.  Let $\y_t = \eps_t + \Thetab_1 \eps_{t-1}$, where $\eps_t$ is vector white noise with covariance matrix $\Sig$. Show that $\Gam(0) = \Sig + \Thetab_1 \Sig \Thetab_1'$ and $\Gam(1) = \Thetab_1 \Sig$, and that $\Gam(h) = \boldsymbol{0}$ for $h > 1$.
+
+4.  Derive @eq-gamma-ma from @eq-wold.
+
+5.  Show that when $k = 1$, the statistic in @eq-portmanteau is equal to the Ljung-Box statistic multiplied by $T/(T+2)$. Verify this result in R by using `Box.test()` on the mining series.
+
+6.  Simulate 300 observations from @eq-var1-example. Compute $\hat{\Gam}(0)$ and compare it with the theoretical value obtained in this chapter. Repeat with 3,000 observations and comment on the difference.
+
+7.  Replace the observations of 2020 in `G` with the mean of each series and repeat @tbl-portmanteau. Does the conclusion change?
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Mean vector and covariance matrices | @brockwell2016 [ch. 8]; @wei2019 [ch. 1] | @tiao1981 |
+| Weak stationarity | @lutkepohl2005 [ch. 2]; @hamilton1994 [ch. 10] | @tiao1981 |
+| Cross-correlation matrices | @tsay2014 [ch. 1]; @pena2021 [ch. 3] | @tiao1981 |
+| Vector white noise | @lutkepohl2005 [ch. 2]; @tsay2014 [ch. 1] | @hosking1980 |
+| Moving average representation | @hamilton1994 [ch. 10]; @lutkepohl2005 [ch. 2] | @duker2025 |
+| Portmanteau tests | @lutkepohl2005 [ch. 4]; @tsay2014 [ch. 1] | @ljung1978; @hosking1980; @li1981; @mahdi2012 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

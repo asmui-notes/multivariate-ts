@@ -1,0 +1,27 @@
+# Further Topics {#sec-further}
+
+## Bayesian VAR
+
+## State space models and the Kalman filter
+
+## Dynamic factor models
+
+## Machine learning approaches
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Bayesian VAR | @kilian2017 [ch. 5]; @hamilton1994 [ch. 12] | @doan1984; @litterman1986; @giannone2015; @chan2020; @kuschnig2021 |
+| State space models and the Kalman filter | @durbin2012 [ch. 3--4]; @shumway2025 [ch. 6]; @lutkepohl2005 [ch. 18] | @kalman1960; @helske2017 |
+| Dynamic factor models | @pena2021 [ch. 6]; @tsay2014 [ch. 6]; @wei2019 [ch. 5] | @forni2000; @stock2002; @bernanke2005; @stock2016; @doz2020; @barigozzi2024 |
+| Machine learning approaches | @pena2021 [ch. 8] | @salinas2020; @lim2021; @benidis2022; @goulet2022; @masini2023; @zeng2023 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

@@ -1,0 +1,30 @@
+# Estimation and Model Checking {#sec-estimation}
+
+## Least squares and maximum likelihood
+
+## Lag order selection
+
+## Restricted and subset VAR
+
+## Residual diagnostics
+
+## Parameter stability
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Least squares and maximum likelihood | @lutkepohl2005 [ch. 3]; @kilian2017 [ch. 2] | @lutkepohl2013 |
+| Lag order selection | @lutkepohl2005 [ch. 4]; @tsay2014 [ch. 2] | @akaike1974; @schwarz1978; @hannan1979; @ivanov2005 |
+| Restricted and subset VAR | @lutkepohl2005 [ch. 5] | @basu2015; @nicholson2017; @adamek2023 |
+| Residual diagnostics | @lutkepohl2005 [ch. 4]; @pfaff2008book [ch. 2] | @hosking1980; @jarque1987; @bruggemann2006; @mahdi2012 |
+| Parameter stability | @kilian2017 [ch. 19]; @lutkepohl2005 [ch. 4] | @brown1975; @zeileis2002; @lenza2022 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

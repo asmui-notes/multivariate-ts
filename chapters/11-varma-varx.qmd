@@ -1,0 +1,24 @@
+# VARMA and VARX Models {#sec-varma}
+
+## Vector moving average models
+
+## VARMA and the identification problem
+
+## Exogenous variables: VARX
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Vector moving average models | @lutkepohl2005 [ch. 11]; @tsay2014 [ch. 3] | @tiao1981 |
+| VARMA and the identification problem | @lutkepohl2005 [ch. 12--13]; @tsay2014 [ch. 4]; @hannan2012 | @lutkepohl2006; @athanasopoulos2008; @athanasopoulos2012; @chan2016; @wilms2023; @duker2025 |
+| Exogenous variables: VARX | @lutkepohl2005 [ch. 10]; @tsay2014 [ch. 6] | @pesaran2004; @chudik2016; @nicholson2017 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

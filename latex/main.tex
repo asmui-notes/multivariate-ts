@@ -1,0 +1,47 @@
+\documentclass[11pt,a4paper,oneside]{book}
+\input{preamble}
+
+\title{Multivariate Time Series Analysis and Forecasting}
+\author{Muhammad Asmu'i bin Abdul Rahim}
+\date{\today}
+
+\begin{document}
+
+\frontmatter
+\maketitle
+\input{frontmatter/preface}
+\tableofcontents
+
+\mainmatter
+\part{Foundations}
+\include{chapters/01-introduction}
+\include{chapters/02-exploring}
+\include{chapters/03-stochastic}
+\part{Vector Autoregressive Models}
+\include{chapters/04-var}
+\include{chapters/05-estimation}
+\include{chapters/06-structural-analysis}
+\include{chapters/07-forecasting}
+\part{Non-Stationary Series and Long-Run Relationships}
+\include{chapters/08-unit-roots}
+\include{chapters/09-cointegration}
+\include{chapters/10-vecm}
+\part{Extensions}
+\include{chapters/11-varma-varx}
+\include{chapters/12-svar}
+\include{chapters/13-volatility}
+\include{chapters/14-further-topics}
+\part{Application}
+\include{chapters/15-case-study}
+
+\appendix
+\include{appendices/appendix-matrix}
+\include{appendices/appendix-r}
+\include{appendices/appendix-data}
+
+\backmatter
+\nocite{*} % remove once the chapters cite their sources
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,396 @@
+# Exploring Multivariate Data {#sec-exploring}
+
+{{< include ../_notation.qmd >}}
+
+Set up the R programming environment for Chapter 2.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+```
+
+Before any model is fitted, the data should be plotted and prepared. In the multivariate case this step has an additional purpose, which is to study the relationship *between* the series. This chapter uses the monthly Industrial Production Index (IPI) of Malaysia introduced in @sec-introduction. Particular attention is given to the cross-correlation function, because it is simple to compute but easy to misinterpret.
+
+## Preparing series with a common time index
+
+A multivariate model requires every variable to be observed at the same time points. In practice, the series often come from different files with different formats, starting dates and frequencies. Hence, the first task is to place them on one common time index.
+
+The IPI file is arranged in **long format**, where each row contains one section in one month. The code below keeps the index values, converts the date into a monthly index and stores the result as a `tsibble`. A `tsibble` is a data frame for time series in which the *index* identifies the time and the *key* identifies the series [@wang2020].
+
+```{r}
+#| label: read-ipi
+
+ipi <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  as_tsibble(index = Month, key = Section)
+
+ipi
+```
+
+Modelling functions for vector series normally need the **wide format**, where each column is one variable. The conversion is done as follows.
+
+```{r}
+#| label: wide-ipi
+
+ipi_wide <- ipi |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+head(ipi_wide, 4)
+```
+
+Two checks should be made at this stage. The first is for gaps in the time index, and the second is for missing values.
+
+```{r}
+#| label: check-gaps
+
+has_gaps(ipi_wide)
+colSums(is.na(ipi_wide))
+```
+
+Both checks are clear, with `r nrow(ipi_wide)` months from `r format(min(ipi_wide$Month), "%B %Y")` to `r format(max(ipi_wide$Month), "%B %Y")`.
+
+When the series have different frequencies, the usual solution is to convert the higher frequency to the lower one. The method of conversion depends on the type of variable, as given in @tbl-aggregate.
+
+| Type of variable | Example | Monthly to quarterly |
+|:---|:---|:---|
+| Flow | Exports, rainfall, number of tourists | Sum |
+| Index or rate | IPI, unemployment rate | Average |
+| Stock | Money supply, foreign reserves | Value at the end of the period |
+
+: Converting a series to a lower frequency {#tbl-aggregate}
+
+```{r}
+#| label: quarterly
+
+ipi |>
+  group_by_key() |>
+  index_by(Quarter = yearquarter(Month)) |>
+  summarise(Index = mean(Index), months = n()) |>
+  filter(months == 3) |>          # keep complete quarters only
+  head(4)
+```
+
+Aggregation is simple, but it discards the movement within each quarter. An alternative is the mixed-frequency VAR, which keeps monthly and quarterly variables in the same model. @schorfheide2021 used this approach to forecast the United States economy during the pandemic.
+
+::: {.callout-tip}
+Other matters to be checked are the base year of an index, the unit of measurement, whether the series is seasonally adjusted, and whether the latest figures are still subject to revision. According to the data provider, the most recent year of the IPI may be revised [@dosm2026].
+:::
+
+## Time plots and scatterplot matrices
+
+The time plot is always the first graph. For several series, separate panels on a common time axis are preferred, as in @fig-ipi. Placing two vertical axes on the same panel should be avoided, since the apparent relationship then depends on how the two scales are chosen.
+
+The second graph is the **scatterplot matrix**, which shows every pair of variables at the same time point [@hyndman2021, ch. 2]. @fig-splom-level displays the IPI in levels.
+
+```{r}
+#| label: fig-splom-level
+#| fig-cap: "Scatterplot matrix of the IPI in levels. The lower panels give the correlation coefficients. Orange points are the months of 2020."
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+panel_cor <- function(x, y, ...) {
+  op <- par(usr = c(0, 1, 0, 1)); on.exit(par(op))
+  text(0.5, 0.5, sprintf("%.2f", cor(x, y)), cex = 1.5)
+}
+
+splom <- function(data, year) {
+  pairs(data, lower.panel = panel_cor, pch = 19, cex = 0.8, gap = 0.4,
+        col = ifelse(year == 2020, orange, adjustcolor(blue, 0.5)))
+}
+
+levels_mat <- ipi_wide |> as_tibble() |> select(-Month)
+splom(levels_mat, year(ipi_wide$Month))
+```
+
+The correlation between manufacturing and electricity is `r sprintf("%.2f", cor(levels_mat$Manufacturing, levels_mat$Electricity))`, which appears to be very strong. Nevertheless, this value should not be trusted. Both series have an upward trend, and two series with a trend will often show a high correlation even when they are unrelated. @yule1926 described this problem as nonsense correlation almost a century ago. Therefore, the series should be transformed before their relationship is measured.
+
+## Transformations and differencing
+
+Two transformations are commonly applied.
+
+The **logarithm** stabilises the variance when the variation increases with the level. It is a special case of the transformation family proposed by @boxcox1964. The **first difference** removes a stochastic trend. Applying both gives
+
+$$
+g_t = 100\,(\log y_t - \log y_{t-1}) = 100\, \Delta \log y_t ,
+$$ {#eq-growth}
+
+which is approximately the percentage growth from one period to the next. The approximation is accurate when the change is small. For a large change it is not. For instance, a fall from 100 to 70 is a decrease of 30%, whereas @eq-growth gives $100 \log(0.7) = -35.7$.
+
+```{r}
+#| label: fig-growth
+#| fig-cap: "Monthly growth of the IPI by section, computed as 100 times the log difference."
+#| fig-height: 5.5
+
+growth <- ipi |>
+  group_by_key() |>
+  mutate(Growth = 100 * difference(log(Index))) |>
+  ungroup() |>
+  filter(!is.na(Growth))
+
+ggplot(growth, aes(x = as.Date(Month), y = Growth)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = blue, linewidth = 0.6) +
+  facet_wrap(~ Section, ncol = 1) +
+  labs(x = NULL, y = "Growth (%)")
+```
+
+The trend is no longer present in @fig-growth. However, the months around the Movement Control Order are now the most visible feature, and their effect on the correlation must be examined.
+
+```{r}
+#| label: tbl-cor
+#| tbl-cap: "Correlation between monthly growth rates in three periods"
+
+g_wide <- growth |>
+  as_tibble() |>
+  select(Month, Section, Growth) |>
+  pivot_wider(names_from = Section, values_from = Growth)
+
+pair_cor <- function(d) {
+  data.frame(
+    Months = nrow(d),
+    `Mining and manufacturing`      = cor(d$Mining, d$Manufacturing),
+    `Mining and electricity`        = cor(d$Mining, d$Electricity),
+    `Manufacturing and electricity` = cor(d$Manufacturing, d$Electricity),
+    check.names = FALSE
+  )
+}
+
+periods <- list(
+  `Full sample`  = g_wide,
+  `2015 to 2019` = filter(g_wide, year(Month) <= 2019),
+  `2021 onwards` = filter(g_wide, year(Month) >= 2021)
+)
+
+cor_tab <- bind_rows(lapply(periods, pair_cor), .id = "Period")
+knitr::kable(cor_tab, digits = 2)
+```
+
+@tbl-cor shows an important result. In the full sample, the correlation between mining and manufacturing is `r sprintf("%.2f", cor_tab[1, 3])`. When 2020 is excluded, it is close to zero in both periods. This is because all sections stopped and restarted at the same time in 2020, and these few months are sufficient to create a correlation that does not exist in normal conditions. Meanwhile, the correlation between manufacturing and electricity is positive in every period, hence it seems to reflect a genuine relationship.
+
+It is also worth noting that the choice of transformation affects forecasting and not only description. @goulet2021 found that the way macroeconomic data are transformed matters when machine learning methods are used for forecasting.
+
+::: {.callout-warning}
+Differencing should not be applied automatically. If the series share a common long-run trend, differencing removes information that a vector error correction model can use. The decision is discussed in @sec-vecm.
+:::
+
+## Cross-correlation function
+
+The correlations in @tbl-cor compare the series at the same month only. The **cross-correlation function (CCF)** extends the comparison to different lags. For two jointly stationary series $x_t$ and $y_t$, the cross-covariance at lag $h$ is
+
+$$
+\gamma_{xy}(h) = \Cov(x_{t+h},\, y_t), \qquad h = 0, \pm 1, \pm 2, \ldots
+$$ {#eq-ccov}
+
+and the cross-correlation is
+
+$$
+\rho_{xy}(h) = \frac{\gamma_{xy}(h)}{\sqrt{\gamma_{xx}(0)\,\gamma_{yy}(0)}} .
+$$ {#eq-ccf}
+
+There are two differences between the CCF and the ACF. Firstly, $\rho_{xy}(0)$ is not necessarily equal to one. Secondly, the CCF is not symmetric, where $\rho_{xy}(h) \neq \rho_{xy}(-h)$ in general. As a result, both sides of the plot must be read:
+
+| Lag with a significant value | Interpretation |
+|:---|:---|
+| Negative, $h < 0$ | $x$ leads $y$ |
+| Zero, $h = 0$ | The series move in the same period |
+| Positive, $h > 0$ | $y$ leads $x$ |
+
+: Reading the CCF computed by `ccf(x, y)` in R {#tbl-ccf-sign}
+
+The definition of the sign differs between textbooks and software. The table above follows `ccf(x, y)` in R, which estimates the correlation between $x_{t+h}$ and $y_t$. The sample version for $h \geq 0$ is
+
+$$
+\hat\gamma_{xy}(h) = \frac{1}{T} \sum_{t=1}^{T-h} (x_{t+h} - \bar x)(y_t - \bar y) .
+$$ {#eq-sample-ccov}
+
+If the two series are independent and at least one of them is white noise, the sample cross-correlations have a standard error of approximately $1/\sqrt{T}$ [@brockwell2016, ch. 8]. Hence, values outside $\pm 2/\sqrt{T}$ are regarded as significant.
+
+@fig-ccf-ipi gives the CCF between electricity ($x$) and manufacturing ($y$) growth for the three periods.
+
+```{r}
+#| label: fig-ccf-ipi
+#| fig-cap: "CCF between electricity growth (x) and manufacturing growth (y). A negative lag means that electricity leads manufacturing. Dashed lines are the approximate 95% limits."
+#| fig-height: 5.5
+
+ccf_df <- function(x, y, lag.max = 8) {
+  r <- ccf(as.numeric(x), as.numeric(y), lag.max = lag.max, plot = FALSE)
+  data.frame(lag = as.numeric(r$lag), ccf = as.numeric(r$acf),
+             limit = 2 / sqrt(length(x)))
+}
+
+plot_ccf <- function(d) {
+  ggplot(d, aes(lag, ccf)) +
+    geom_hline(yintercept = 0, colour = "grey50") +
+    geom_hline(aes(yintercept =  limit), linetype = "dashed", colour = "grey40") +
+    geom_hline(aes(yintercept = -limit), linetype = "dashed", colour = "grey40") +
+    geom_segment(aes(xend = lag, yend = 0), colour = blue, linewidth = 1.1) +
+    labs(x = "Lag", y = "CCF") +
+    theme(panel.grid.minor = element_blank())
+}
+
+ccf_ipi <- lapply(periods, \(d) ccf_df(d$Electricity, d$Manufacturing)) |>
+  bind_rows(.id = "Period") |>
+  mutate(Period = factor(Period, levels = names(periods)))
+
+plot_ccf(ccf_ipi) + facet_wrap(~ Period, ncol = 1)
+```
+
+```{r}
+#| label: ccf-values
+#| include: false
+
+at <- function(p, h) sprintf("%.2f", ccf_ipi$ccf[ccf_ipi$Period == p & ccf_ipi$lag == h])
+```
+
+In the full sample, the correlation at lag $-1$ is `r at("Full sample", -1)` and lies outside the limits. This suggests that electricity leads manufacturing by one month. However, the corresponding values are `r at("2015 to 2019", -1)` for 2015 to 2019 and `r at("2021 onwards", -1)` from 2021 onwards, and neither of them is significant. Only the correlation at lag 0 is positive and significant in all three periods. Hence, it can be concluded that the apparent lead is mainly the result of the 2020 shock, and that the two sections normally move within the same month.
+
+## Pre-whitening
+
+The limits $\pm 2/\sqrt{T}$ are not valid when both series are autocorrelated. In that case, the sample CCF can show large values at many lags even though the series are unrelated. The following simulation uses two independent random walks, hence the true cross-correlation is zero at every lag.
+
+```{r}
+#| label: fig-ccf-spurious
+#| fig-cap: "CCF of two random walks that are independent by construction. Every correlation outside the dashed limits is spurious."
+#| fig-height: 3.2
+
+set.seed(12)
+rw1 <- cumsum(rnorm(150))
+rw2 <- cumsum(rnorm(150))
+
+spurious <- ccf_df(rw1, rw2, lag.max = 15)
+plot_ccf(spurious)
+```
+
+Out of `r nrow(spurious)` lags, `r sum(abs(spurious$ccf) > spurious$limit)` are outside the limits although no relationship exists. One simulated pair may not be typical, therefore the exercise is repeated 1,000 times and the correlation at lag 0 is tested each time.
+
+```{r}
+#| label: spurious-rate
+
+set.seed(572)
+reject <- function(make) {
+  r <- replicate(1000, cor(make(), make()))
+  mean(abs(r) > 2 / sqrt(150))
+}
+
+rate <- c(`White noise`  = reject(\() rnorm(150)),
+          `Random walks` = reject(\() cumsum(rnorm(150))))
+rate
+```
+
+For independent white noise, the limits are exceeded in about `r sprintf("%.1f", 100 * rate[1])`% of the cases, as expected from a test at the 5% level. For independent random walks, the proportion increases to `r sprintf("%.1f", 100 * rate[2])`%. Hence, the limits are of little use when the series are not stationary.
+
+@dean2016 demonstrated the same danger using simulations and real experiments, and recommended pre-whitening before the CCF is interpreted.
+
+**Pre-whitening** removes the autocorrelation in the input series. The steps are as follows [@box2015, ch. 12]:
+
+1.  Make both series stationary, normally by differencing.
+2.  Fit an ARMA model to the input $x_t$, and obtain the residuals $\alpha_t$:
+    $$
+    \alpha_t = \theta(B)^{-1} \phi(B)\, x_t .
+    $$
+3.  Apply the *same* filter to the output $y_t$:
+    $$
+    \beta_t = \theta(B)^{-1} \phi(B)\, y_t .
+    $$
+4.  Compute the CCF between $\alpha_t$ and $\beta_t$.
+
+The method works because the filter does not change the relationship between the two series. If $y_t = \nu(B) x_t + n_t$, where $n_t$ is noise unrelated to $x_t$, applying the filter to both sides gives $\beta_t = \nu(B) \alpha_t + e_t$ with the same $\nu(B)$. Furthermore, since $\alpha_t$ is white noise, the limits $\pm 2/\sqrt{T}$ become appropriate, and the CCF is proportional to the weights in $\nu(B)$.
+
+A related method was proposed by @haugh1976, where a separate model is fitted to each series and the two sets of residuals are cross-correlated. This version is suitable for testing whether two series are independent. However, the shape of the resulting CCF no longer represents $\nu(B)$, because the two filters are different.
+
+### Example: sales and a leading indicator
+
+The data sets `BJsales` and `BJsales.lead` in R contain 150 observations of sales and a leading indicator from Box and Jenkins. The purpose is to find the number of periods by which the indicator leads sales.
+
+```{r}
+#| label: prewhiten
+
+x <- diff(BJsales.lead)           # step 1: difference both series
+y <- diff(BJsales)
+
+fit_x <- arima(x, order = c(0, 0, 1))          # step 2: model for the input
+alpha <- residuals(fit_x)
+theta <- coef(fit_x)["ma1"]
+
+Box.test(alpha, lag = 12, type = "Ljung-Box", fitdf = 1)
+
+# step 3: the same MA(1) filter on the output, beta_t = y_t - theta * beta_(t-1)
+beta <- stats::filter(y - mean(y), filter = -theta, method = "recursive")
+```
+
+The Ljung-Box test indicates that the residuals $\alpha_t$ can be treated as white noise. @fig-prewhiten compares the CCF before and after pre-whitening.
+
+```{r}
+#| label: fig-prewhiten
+#| fig-cap: "CCF between the leading indicator (x) and sales (y), using the original levels and the pre-whitened series. A negative lag means that the indicator leads sales."
+#| fig-height: 4.6
+
+ccf_bj <- bind_rows(
+  `Original levels`  = ccf_df(BJsales.lead, BJsales, lag.max = 10),
+  `Pre-whitened`     = ccf_df(alpha, beta, lag.max = 10),
+  .id = "Version"
+)
+
+plot_ccf(ccf_bj) + facet_wrap(~ Version, ncol = 1)
+```
+
+```{r}
+#| label: bj-values
+#| include: false
+
+bj  <- filter(ccf_bj, Version == "Pre-whitened")
+raw <- filter(ccf_bj, Version == "Original levels")
+bjat <- function(h) sprintf("%.2f", bj$ccf[bj$lag == h])
+```
+
+With the original levels, every correlation is at least `r sprintf("%.2f", floor(min(raw$ccf) * 100) / 100)`, hence the plot does not identify any particular lag. After pre-whitening, the pattern is clear. The correlations at lags $-1$ and $-2$ are close to zero, the largest value of `r bjat(-3)` occurs at lag $-3$, and the values then decrease gradually. It can be concluded that the indicator leads sales by three periods, and that its effect continues for several periods afterwards.
+
+## Summary
+
+-   All series must be placed on a common time index, and the method of aggregation depends on whether the variable is a flow, a rate or a stock.
+-   Correlations between trending series in levels are unreliable. The series should be transformed to stationarity before their relationship is measured.
+-   A small number of extreme observations can create a correlation. The results should be compared with and without the unusual period.
+-   The CCF is not symmetric, and the sign of the lag shows which series leads.
+-   The limits $\pm 2/\sqrt{T}$ are valid only if at least one series is white noise. Pre-whitening is used to meet this condition.
+
+## Exercises
+
+1.  State whether each monthly series should be summed, averaged or sampled at the end of the period when it is converted to quarterly data: (a) tourist arrivals, (b) the exchange rate, (c) total bank deposits, (d) the Consumer Price Index.
+
+2.  A series falls from 120 to 90 in one month. Compute the exact percentage change and the value given by @eq-growth, and explain the difference.
+
+3.  Suppose that `ccf(x, y)` has one significant value at lag $+2$. Which series leads, and by how many periods?
+
+4.  Repeat @fig-ccf-ipi using mining as $x$ and manufacturing as $y$. Is there a lead-lag relationship that holds in all three periods?
+
+5.  Change the seed in the random walk simulation ten times and record the number of correlations outside the limits each time. Then repeat the exercise using the first differences of both series. Explain the change in the results.
+
+6.  Apply the method of @haugh1976 to the `BJsales` data by fitting a separate ARMA model to each differenced series. Compare the CCF of the two residual series with @fig-prewhiten.
+
+7.  Show that applying the same linear filter to $x_t$ and $y_t$ in $y_t = \nu(B) x_t + n_t$ does not change $\nu(B)$.
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Preparing series with a common time index | @hyndman2021 [ch. 2] | @wang2020; @schorfheide2021 |
+| Time plots and scatterplot matrices | @hyndman2021 [ch. 2]; @shumway2025 [ch. 2] | @yule1926 |
+| Transformations and differencing | @hyndman2021 [ch. 3]; @shumway2025 [ch. 2] | @boxcox1964; @goulet2021 |
+| Cross-correlation function | @brockwell2016 [ch. 8]; @tsay2014 [ch. 1] | @dean2016 |
+| Pre-whitening | @box2015 [ch. 12] | @haugh1976; @dean2016 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

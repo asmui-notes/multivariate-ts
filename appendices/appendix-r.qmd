@@ -1,0 +1,20 @@
+# R Packages for Multivariate Time Series {#sec-rpackages}
+
+## fable and fpp3
+
+## vars and urca
+
+## tsDyn and rmgarch
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| fable and fpp3 | @hyndman2021 | @pkg-fable; @pkg-feasts; @pkg-fpp3 |
+| vars and urca | @pfaff2008book | @pfaff2008; @pkg-vars; @pkg-urca |
+| tsDyn and rmgarch | @tsay2014 [ch. 7] | @stigler2020; @pkg-tsdyn; @pkg-rmgarch; @pkg-tsmarch |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

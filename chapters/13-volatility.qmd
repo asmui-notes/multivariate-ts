@@ -1,0 +1,25 @@
+# Multivariate Volatility Models {#sec-volatility}
+
+## Conditional covariance matrices
+
+## VECH and BEKK models
+
+## Constant and dynamic conditional correlation
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Conditional covariance matrices | @tsay2014 [ch. 7]; @lutkepohl2005 [ch. 16] | @bauwens2006; @silvennoinen2009 |
+| VECH and BEKK models | @francq2019 [ch. 10]; @lutkepohl2005 [ch. 16] | @bollerslev1988; @engle1995 |
+| Constant and dynamic conditional correlation | @tsay2014 [ch. 7]; @wei2019 [ch. 6] | @bollerslev1990; @engle2002; @aielli2013; @caporin2013; @engle2019; @bollerslev2020 |
+| Computation in R | @tsay2014 [ch. 7] | @pkg-rmgarch; @pkg-tsmarch |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

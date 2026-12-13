@@ -1,0 +1,16 @@
+# Datasets {#sec-datasets}
+
+## Data sources
+
+## Variable descriptions
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Data sources | – | @dosm2026; @pkg-tsibbledata |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

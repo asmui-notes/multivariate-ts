@@ -1,0 +1,28 @@
+# Interpreting a VAR {#sec-interpreting}
+
+## Granger causality
+
+## Impulse response functions
+
+## Orthogonalisation and variable ordering
+
+## Forecast error variance decomposition
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Granger causality | @lutkepohl2005 [ch. 2--3]; @hamilton1994 [ch. 11] | @granger1969; @toda1995; @shojaie2022; @hecq2023 |
+| Impulse response functions | @lutkepohl2005 [ch. 2--3]; @kilian2017 [ch. 4] | @kilian1998; @jorda2005; @plagborg2021; @montiel2021; @li2024; @montiel2025 |
+| Orthogonalisation and variable ordering | @kilian2017 [ch. 8]; @hamilton1994 [ch. 11] | @sims1980; @koop1996; @pesaran1998 |
+| Forecast error variance decomposition | @lutkepohl2005 [ch. 2]; @kilian2017 [ch. 4] | @diebold2012 |
+| Computation in R | @pfaff2008book [ch. 2] | @pfaff2008 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

@@ -1,0 +1,3 @@
+MathJax 3 (https://www.mathjax.org), Apache License 2.0.
+Copied from the R package mathjaxr. Used by single-file.R so that the
+equations in each chapter are displayed without an internet connection.

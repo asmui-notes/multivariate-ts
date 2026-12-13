@@ -1,0 +1,20 @@
+# Matrix Algebra Review {#sec-matrix}
+
+## Matrix operations
+
+## Eigenvalues and eigenvectors
+
+## Kronecker product and vec operator
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Matrix operations | @lutkepohl1996; @lutkepohl2005 [app. A] | – |
+| Eigenvalues and eigenvectors | @horn2012 [ch. 1] | – |
+| Kronecker product and vec operator | @magnus2019 [ch. 2] | @henderson1981; @vanloan2000 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

@@ -1,0 +1,15 @@
+/.quarto/
+.DS_Store
+.Rhistory
+
+# LaTeX build files
+latex/**/*.aux
+latex/**/*.log
+latex/**/*.out
+latex/**/*.toc
+latex/**/*.bbl
+latex/**/*.blg
+latex/**/*.fls
+latex/**/*.fdb_latexmk
+latex/**/*.synctex.gz
+latex/main.pdf

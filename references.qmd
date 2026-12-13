@@ -1,0 +1,6 @@
+# References {.unnumbered}
+
+This page lists every source cited in the book. Each chapter also ends with its own reference list.
+
+::: {#refs}
+:::

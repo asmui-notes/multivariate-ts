@@ -1,0 +1,30 @@
+# Vector Error Correction Models {#sec-vecm}
+
+## From VAR to VECM
+
+## Johansen trace and maximum eigenvalue tests
+
+## Deterministic terms
+
+## Estimation and interpretation
+
+## Forecasting with a VECM
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| From VAR to VECM | @lutkepohl2005 [ch. 6]; @juselius2006 [ch. 5]; @tsay2014 [ch. 5] | @engle1987; @johansen1988 |
+| Johansen trace and maximum eigenvalue tests | @johansen1995 [ch. 6, 11--12]; @lutkepohl2005 [ch. 8]; @juselius2006 [ch. 8] | @johansen1990; @johansen1991; @osterwald1992; @cavaliere2012; @bykhovskaya2022 |
+| Deterministic terms | @juselius2006 [ch. 6]; @lutkepohl2005 [ch. 8] | @johansen1992 |
+| Estimation and interpretation | @lutkepohl2005 [ch. 7]; @pfaff2008book [ch. 8]; @juselius2006 [ch. 7] | @pfaff2008; @juselius2021 |
+| Forecasting with a VECM | @lutkepohl2005 [ch. 6--7] | @engle1987yoo; @hoffman1996; @smeekes2020 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

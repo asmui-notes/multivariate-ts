@@ -1,0 +1,31 @@
+# The VAR Model {#sec-var}
+
+## VAR(1) in equation and matrix form
+
+## VAR($p$) and the companion form
+
+## Stability conditions
+
+## Moments of a stationary VAR
+
+## Number of parameters
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| VAR(1) in equation and matrix form | @lutkepohl2005 [ch. 2]; @tsay2014 [ch. 2] | @sims1980; @stock2001 |
+| VAR($p$) and the companion form | @hamilton1994 [ch. 10--11]; @lutkepohl2005 [ch. 2] | @tiao1981; @lutkepohl2013 |
+| Stability conditions | @lutkepohl2005 [ch. 2]; @kilian2017 [ch. 2] | @lutkepohl2013 |
+| Moments of a stationary VAR | @lutkepohl2005 [ch. 2]; @wei2019 [ch. 2] | @whittle1963 |
+| Number of parameters | @kilian2017 [ch. 16]; @pena2021 [ch. 3] | @basu2015; @krampe2023; @barigozzi2024 |
+| Applied example for Malaysia | – | @hou2023 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

@@ -1,0 +1,33 @@
+# Case Study: Malaysian Economic Data {#sec-casestudy}
+
+## Research question and data
+
+## Exploration and unit root tests
+
+## Choosing VAR in levels, VAR in differences or VECM
+
+## Model building and diagnostics
+
+## Interpretation and forecasting
+
+## Reporting the results
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Research question and data | @kilian2017 [ch. 1] | @dosm2026; @ibrahim2003; @raghavan2012; @tang2013; @zaidi2022 |
+| Exploration and unit root tests | @hyndman2021 [ch. 2]; @pfaff2008book [ch. 5] | @dickey1979; @kwiatkowski1992; @smeekes2023 |
+| Choosing VAR in levels, VAR in differences or VECM | @lutkepohl2005 [ch. 6, 8]; @kilian2017 [ch. 3] | @toda1995; @johansen1991 |
+| Model building and diagnostics | @lutkepohl2005 [ch. 4]; @pfaff2008book [ch. 8] | @pfaff2008; @lenza2022 |
+| Interpretation and forecasting | @kilian2017 [ch. 4]; @hyndman2021 [ch. 5] | @hewamalage2023; @montiel2025 |
+| Reporting the results | @juselius2006 [ch. 22] | @stock2001; @juselius2021 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

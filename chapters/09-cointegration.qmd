@@ -1,0 +1,28 @@
+# Cointegration and Error Correction {#sec-cointegration}
+
+## Long-run equilibrium
+
+## Engle-Granger two-step method
+
+## Error correction model
+
+## Limits of the single-equation approach
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Long-run equilibrium | @enders2014 [ch. 6]; @hamilton1994 [ch. 19] | @engle1987; @murray1994 |
+| Engle-Granger two-step method | @pfaff2008book [ch. 7]; @enders2014 [ch. 6] | @engle1987; @phillips1990; @mackinnon1996 |
+| Error correction model | @enders2014 [ch. 6]; @martin2012 [ch. 18] | @pesaran2001; @mcnown2018; @kripfganz2020; @cho2023; @kripfganz2023 |
+| Limits of the single-equation approach | @hamilton1994 [ch. 19]; @pfaff2008book [ch. 8] | @johansen1988; @stock1993 |
+| Applied examples for Malaysia | – | @ibrahim2003; @tang2013 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

@@ -1,0 +1,241 @@
+# Introduction to Multivariate Time Series {#sec-introduction}
+
+{{< include ../_notation.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+blue   <- "#257de0"
+orange <- "#f47230"
+```
+
+A univariate time series model explains a series by using its own past only. In practice, a series is rarely isolated from the others around it. Industrial output depends on electricity supply, prices respond to the exchange rate, and the exchange rate responds to interest rates. Hence, a model that uses several series together may describe the data better and may produce better forecasts. This chapter introduces the idea of a multivariate time series, the types of variables and relationships involved, and the modelling process that is followed in the rest of the book.
+
+## From one series to many
+
+Suppose that $k$ variables are observed at the same time points $t = 1, 2, \ldots, T$. The observation at time $t$ is collected in a $k \times 1$ vector
+
+$$
+\y_t = \begin{pmatrix} y_{1t} \\ y_{2t} \\ \vdots \\ y_{kt} \end{pmatrix},
+\qquad t = 1, 2, \ldots, T.
+$$ {#eq-vector}
+
+The sequence $\{\y_t\}$ is called a **multivariate time series**, or a **vector time series**. When $k = 1$, the series reduces to the univariate case. Throughout this book, bold symbols denote vectors and matrices, while the first subscript denotes the variable and the second subscript denotes time.
+
+As an example, the Department of Statistics Malaysia publishes the Industrial Production Index (IPI) every month for three sections of industry, namely mining, manufacturing and electricity [@dosm2026]. The three indices can be studied separately as three univariate series, or together as one vector series with $k = 3$. @fig-ipi shows the seasonally adjusted indices.
+
+```{r}
+#| label: fig-ipi
+#| fig-cap: "Industrial Production Index of Malaysia by section, seasonally adjusted (2015 = 100), January 2015 to November 2025. The shaded band marks March to June 2020. Source: Department of Statistics Malaysia."
+#| fig-height: 5.5
+
+ipi <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  as_tsibble(index = Month, key = Section)
+
+ggplot(ipi, aes(x = as.Date(Month), y = Index)) +
+  annotate("rect", xmin = as.Date("2020-03-01"), xmax = as.Date("2020-06-30"),
+           ymin = -Inf, ymax = Inf, fill = "grey85") +
+  geom_line(colour = blue, linewidth = 0.7) +
+  facet_wrap(~ Section, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "Index (2015 = 100)")
+```
+
+It can be observed that manufacturing and electricity move upwards together, whereas mining does not share the same trend. In addition, all three series fall sharply in the early months of 2020, when the Movement Control Order restricted economic activity. These common features cannot be described by three separate ARIMA models, because each model sees only one panel of the figure.
+
+There are three main reasons for modelling several series jointly [@lutkepohl2005, ch. 1; @tsay2014, ch. 1]:
+
+| Purpose | Question answered | Main chapters |
+|:---|:---|:---|
+| **Description** | How are the series related, and at which lags? | @sec-exploring, @sec-stochastic |
+| **Forecasting** | Does the past of one series improve the forecast of another? | @sec-forecasting, @sec-vecm |
+| **Structural analysis** | What happens to the system after a shock to one variable? | @sec-interpreting, @sec-svar |
+
+: Reasons for modelling several time series jointly {#tbl-purpose}
+
+@stock2001 reviewed the vector autoregression for four tasks, namely data description, forecasting, structural inference and policy analysis. They concluded that the model is reliable for the first two tasks, but has been less useful for the last two. It is important to note this difference from the beginning, since a model that forecasts well does not automatically explain why the variables move.
+
+::: {.callout-note}
+A larger system is not always a better system. The number of coefficients grows with the square of $k$, hence every additional variable uses up degrees of freedom. This issue is discussed in @sec-var.
+:::
+
+## Endogenous and exogenous variables
+
+The variables in a multivariate model are divided into two groups.
+
+-   An **endogenous variable** is determined inside the system. It responds to the other variables in the model.
+-   An **exogenous variable** is determined outside the system. It influences the endogenous variables, but the model does not attempt to explain it.
+
+For a small open economy such as Malaysia, domestic output, inflation and the interest rate are normally treated as endogenous. In contrast, the world price of crude oil may be treated as exogenous if Malaysian conditions are assumed to have little influence on it. A model with both groups can be written in general form as
+
+$$
+\y_t = f(\y_{t-1}, \ldots, \y_{t-p},\; \x_t, \x_{t-1}, \ldots, \x_{t-s}) + \eps_t ,
+$$ {#eq-general}
+
+where $\y_t$ contains the endogenous variables, $\x_t$ contains the exogenous variables and $\eps_t$ is a vector of errors. When $f$ is linear and there is no $\x_t$, @eq-general becomes the vector autoregressive (VAR) model in @sec-var. When $\x_t$ is included, it becomes the VARX model in @sec-varma.
+
+The classification should not be made from habit alone. @sims1980 argued that many of the restrictions used in the large macroeconomic models of that time, including the choice of exogenous variables, were not credible. He proposed treating all variables as endogenous, and this proposal led to the wide use of the VAR model. Subsequently, @engle1983 gave formal definitions of exogeneity and showed that the requirement depends on the purpose of the analysis:
+
+| Type | What it allows |
+|:---|:---|
+| **Weak exogeneity** | Estimating the parameters of interest conditional on $\x_t$, without modelling $\x_t$ |
+| **Strong exogeneity** | Forecasting $\y_t$ conditional on forecasts of $\x_t$; requires weak exogeneity and no Granger causality from $\y$ to $\x$ |
+| **Super exogeneity** | Policy analysis, where the process of $\x_t$ is changed; requires weak exogeneity and parameters that remain the same after the change |
+
+: Types of exogeneity, based on @engle1983 {#tbl-exogeneity}
+
+## Types of relationship: feedback and lead-lag
+
+Let $x_t$ and $y_t$ be two time series. The relationship between them may take one of the following forms.
+
+-   **No relationship.** Neither series contains information about the other.
+-   **Contemporaneous relationship.** The series move together within the same period.
+-   **Lead-lag relationship.** Past values of $x_t$ help to predict $y_t$, but not the reverse. In this case $x_t$ is called a **leading indicator** of $y_t$.
+-   **Feedback relationship.** Past values of $x_t$ help to predict $y_t$, and past values of $y_t$ also help to predict $x_t$.
+
+The last two forms can be written as a pair of equations. In a lead-lag relationship,
+
+$$
+\begin{aligned}
+x_t &= \phi_{11}\, x_{t-1} + \varepsilon_{1t}, \\
+y_t &= \phi_{21}\, x_{t-1} + \phi_{22}\, y_{t-1} + \varepsilon_{2t},
+\end{aligned}
+$$ {#eq-leadlag}
+
+the past of $y$ does not appear in the first equation. In a feedback relationship, it does:
+
+$$
+\begin{aligned}
+x_t &= \phi_{11}\, x_{t-1} + \phi_{12}\, y_{t-1} + \varepsilon_{1t}, \\
+y_t &= \phi_{21}\, x_{t-1} + \phi_{22}\, y_{t-1} + \varepsilon_{2t}.
+\end{aligned}
+$$ {#eq-feedback}
+
+A transfer function or dynamic regression model is sufficient for @eq-leadlag [@box2015, ch. 11; @hyndman2021, ch. 10]. However, a single-equation model is not suitable for @eq-feedback, because $x_t$ is itself affected by $y_t$. Hence, the two equations should be modelled as a system.
+
+@fig-leadlag illustrates a lead-lag relationship with simulated data. The turning points of $x_t$ appear first, and those of $y_t$ follow.
+
+```{r}
+#| label: fig-leadlag
+#| fig-cap: "Simulated lead-lag relationship. The series y depends on the value of x three periods earlier, hence its turning points appear later."
+#| fig-height: 3.6
+
+set.seed(572)
+n <- 80
+x <- as.numeric(arima.sim(list(ar = 0.9), n = n + 3))
+y <- 0.9 * x[1:n] + rnorm(n, sd = 0.35)   # y at time t uses x at time t - 3
+
+sim <- data.frame(
+  t      = rep(1:n, 2),
+  value  = c(x[4:(n + 3)], y),
+  series = rep(c("x (leads)", "y (follows)"), each = n)
+)
+
+ggplot(sim, aes(t, value, colour = series)) +
+  geom_line(linewidth = 0.8) +
+  scale_colour_manual(values = c("x (leads)" = blue, "y (follows)" = orange)) +
+  labs(x = "Time", y = "Value", colour = NULL) +
+  theme(legend.position = "top")
+```
+
+The idea that the past of one variable helps to predict another is known as **Granger causality** [@granger1969]. The term must be used with care. It refers to predictive content and not to cause and effect in the usual sense. For instance, a third variable that drives both series at different speeds may produce the same pattern. @shojaie2022 reviewed the continuing debate on this matter, together with recent extensions to high-dimensional and nonlinear series, while @runge2019 discussed the conditions needed before causal statements can be made from observed time series. The formal test is given in @sec-interpreting.
+
+## Examples from economics and business
+
+Multivariate time series models are used in many areas. @tbl-examples lists several published examples, most of which use Malaysian data.
+
+| Study | Variables | Model | Purpose |
+|:---|:---|:---|:---|
+| @raghavan2012 | Foreign, policy and target variables, including the interest rate, money and exchange rate | Structural VAR | Monetary policy before and after the 1997 crisis |
+| @zaidi2022 | Palm oil price, crude oil price, prices of substitute oils, foreign income | Structural VAR | Importance of external and internal shocks |
+| @ibrahim2003 | Stock prices and four macroeconomic variables | Cointegration and VAR | Long-run and short-run linkages |
+| @hou2023 | Reference evapotranspiration and weather variables in Penang | VAR | Forecasting for water management |
+| @kilian2009 | Oil supply, global demand and the real price of oil | Structural VAR | Separating demand shocks from supply shocks |
+
+: Published examples of multivariate time series analysis {#tbl-examples}
+
+Several points can be drawn from these studies. Firstly, the variables are selected because theory or prior knowledge suggests that they are related, and not because they happen to be available. Secondly, the model depends on the purpose, where a structural VAR is used for questions about shocks and a reduced-form VAR is used for forecasting. Thirdly, the relationship may change over time. For example, @raghavan2012 found that the way monetary policy affects the Malaysian economy changed after the 1997 Asian financial crisis.
+
+## Outline of the modelling process
+
+The modelling process in this book extends the familiar Box-Jenkins steps of identification, estimation and diagnostic checking [@box2015]. The main addition is a decision about non-stationary series, as shown in @fig-process.
+
+```{mermaid}
+%%| label: fig-process
+%%| fig-cap: "Outline of the multivariate modelling process used in this book."
+flowchart TD
+  A["Define the question and select the variables"] --> B["Explore the data<br/>Chapters 2 and 3"]
+  B --> C{"Are the series stationary?<br/>Chapter 8"}
+  C -- "Yes" --> D["VAR in levels<br/>Chapters 4 and 5"]
+  C -- "No" --> E{"Are they cointegrated?<br/>Chapters 9 and 10"}
+  E -- "Yes" --> F["VECM<br/>Chapter 10"]
+  E -- "No" --> G["VAR in differences<br/>Chapters 4 and 5"]
+  D --> H["Check the residuals"]
+  F --> H
+  G --> H
+  H -- "Not adequate: revise" --> B
+  H -- "Adequate" --> I["Interpret and forecast<br/>Chapters 6 and 7"]
+```
+
+The decision in the middle of the figure is important. If non-stationary series are regressed on each other without care, a significant relationship may be found where none exists [@granger1974]. On the other hand, if the series are cointegrated, differencing all of them removes useful information about the long-run relationship [@engle1987]. This problem is the subject of @sec-unitroots to @sec-vecm.
+
+It is also worth noting that real data contain unusual periods. The fall in 2020 in @fig-ipi is an example. @lenza2022 studied how such observations should be handled in a VAR. They found that dropping them may be acceptable for estimating the parameters, but it is not appropriate for forecasting because it may underestimate the uncertainty. This matter will appear several times in the following chapters.
+
+## Summary
+
+-   A multivariate time series is a vector $\y_t$ of $k$ variables observed at the same time points.
+-   Several series are modelled jointly to describe their relationship, to improve forecasts and to study the effect of shocks.
+-   Endogenous variables are determined inside the system, whereas exogenous variables are determined outside it. The type of exogeneity needed depends on the purpose of the analysis.
+-   A lead-lag relationship runs in one direction, while a feedback relationship runs in both directions and requires a system of equations.
+-   Granger causality refers to predictive content, not to cause and effect.
+-   The modelling process follows identification, estimation and checking, with an additional decision about stationarity and cointegration.
+
+## Exercises
+
+1.  Explain the difference between a multivariate time series and $k$ separate univariate time series. What information is lost when the series are modelled separately?
+
+2.  For each set of variables below, state which variables may be treated as endogenous and which as exogenous for Malaysia. Give a reason for each answer.
+    a.  Retail petrol sales, the world price of crude oil and the number of registered vehicles.
+    b.  Inflation, the Overnight Policy Rate and the ringgit exchange rate.
+    c.  Monthly electricity generation and average daily temperature.
+
+3.  Consider the system
+    $$
+    \begin{aligned}
+    x_t &= 0.6\, x_{t-1} + \varepsilon_{1t}, \\
+    y_t &= 0.4\, x_{t-1} + 0.3\, y_{t-1} + \varepsilon_{2t}.
+    \end{aligned}
+    $$
+    a.  Is this a lead-lag or a feedback relationship?
+    b.  Write the system in the form $\y_t = \Phib \y_{t-1} + \eps_t$ and state the matrix $\Phib$.
+    c.  Change one element of $\Phib$ so that the system has feedback.
+
+4.  Daily sales of umbrellas are found to lead daily flood reports by two days. Discuss whether umbrella sales cause floods, and relate the answer to Granger causality.
+
+5.  Find one article published in the last five years that applies a multivariate time series model to Malaysian data. State the variables, the model and the purpose, and add it as a new row to @tbl-examples.
+
+6.  Using the code for @fig-ipi, plot the original index (column `index`) instead of the seasonally adjusted index (column `index_sa`). Describe what changes in each section.
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| From one series to many | @lutkepohl2005 [ch. 1]; @tsay2014 [ch. 1]; @wei2019 [ch. 1] | @stock2001; @petropoulos2022 |
+| Endogenous and exogenous variables | @lutkepohl2005 [ch. 10]; @enders2014 [ch. 5] | @sims1980; @engle1983 |
+| Types of relationship: feedback and lead-lag | @box2015 [ch. 11]; @hyndman2021 [ch. 10] | @granger1969; @runge2019; @shojaie2022 |
+| Examples from economics and business | @kilian2017 [ch. 1] | @ibrahim2003; @kilian2009; @raghavan2012; @zaidi2022; @hou2023 |
+| Outline of the modelling process | @box2015 [ch. 14]; @enders2014 [ch. 5] | @granger1974; @engle1987; @lenza2022 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

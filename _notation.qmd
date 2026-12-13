@@ -1,0 +1,20 @@
+::: {.hidden}
+$$
+\newcommand{\y}{\boldsymbol{y}}
+\newcommand{\x}{\boldsymbol{x}}
+\newcommand{\eps}{\boldsymbol{\varepsilon}}
+\newcommand{\bmu}{\boldsymbol{\mu}}
+\newcommand{\cons}{\boldsymbol{c}}
+\newcommand{\Phib}{\boldsymbol{\Phi}}
+\newcommand{\Thetab}{\boldsymbol{\Theta}}
+\newcommand{\Psib}{\boldsymbol{\Psi}}
+\newcommand{\Gam}{\boldsymbol{\Gamma}}
+\newcommand{\Rho}{\boldsymbol{\rho}}
+\newcommand{\Sig}{\boldsymbol{\Sigma}}
+\newcommand{\D}{\boldsymbol{D}}
+\newcommand{\I}{\boldsymbol{I}}
+\newcommand{\E}{\operatorname{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+$$
+:::

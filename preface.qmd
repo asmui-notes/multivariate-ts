@@ -1,0 +1,17 @@
+# Preface {.unnumbered}
+
+This book introduces the analysis and forecasting of several related time series. It assumes knowledge of stationarity, the ACF and PACF, and ARIMA models.
+
+## Who this book is for {.unnumbered}
+
+## How the book is organised {.unnumbered}
+
+-   **Foundations** (Chapters 1–3)
+-   **Vector Autoregressive Models** (Chapters 4–7)
+-   **Non-Stationary Series and Long-Run Relationships** (Chapters 8–10)
+-   **Extensions** (Chapters 11–14)
+-   **Application** (Chapter 15)
+
+## Software and data {.unnumbered}
+
+The examples use [R](https://www.r-project.org). The main data set is the monthly Industrial Production Index of Malaysia published by the Department of Statistics Malaysia. Each chapter ends with a table of sources for its sections and a reference list, and the full list is given on the [References](references.qmd) page.

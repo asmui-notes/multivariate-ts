@@ -1,0 +1,30 @@
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{graphicx,booktabs}
+\usepackage{listings}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\lstset{language=R, basicstyle=\ttfamily\small, breaklines=true, frame=single}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{example}{Example}[chapter]
+\newtheorem{exercise}{Exercise}[chapter]
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[chapter]
+
+% Notation used across the book
+\newcommand{\y}{\bm{y}}                 % vector of series
+\newcommand{\eps}{\bm{\varepsilon}}     % vector white noise
+\newcommand{\Phib}{\bm{\Phi}}           % AR coefficient matrix
+\newcommand{\Thetab}{\bm{\Theta}}       % MA coefficient matrix
+\newcommand{\Sig}{\bm{\Sigma}}          % covariance matrix
+\newcommand{\E}{\operatorname{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}

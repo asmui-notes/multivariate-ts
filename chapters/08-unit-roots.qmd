@@ -1,0 +1,27 @@
+# Unit Roots and Spurious Regression {#sec-unitroots}
+
+## Trend and difference stationarity
+
+## Unit root and stationarity tests
+
+## Order of integration
+
+## Spurious regression
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| Trend and difference stationarity | @hamilton1994 [ch. 15]; @enders2014 [ch. 4] | @nelson1982 |
+| Unit root and stationarity tests | @choi2015 [ch. 2--3]; @pfaff2008book [ch. 5]; @hamilton1994 [ch. 17] | @dickey1979; @said1984; @phillips1988; @kwiatkowski1992; @zivot1992; @elliott1996; @smeekes2023 |
+| Order of integration | @pfaff2008book [ch. 5]; @hyndman2021 [ch. 9] | @smeekes2020 |
+| Spurious regression | @hamilton1994 [ch. 18]; @pfaff2008book [ch. 4] | @yule1926; @granger1974; @phillips1986; @ventosa2009 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

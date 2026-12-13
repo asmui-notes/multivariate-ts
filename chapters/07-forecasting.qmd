@@ -1,0 +1,30 @@
+# Forecasting with VAR Models {#sec-forecasting}
+
+## One-step and multi-step forecasts
+
+## Forecast intervals
+
+## Accuracy measures and hold-out evaluation
+
+## Comparison with univariate ARIMA
+
+## Conditional forecasts and scenarios
+
+## Summary
+
+## Exercises
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| One-step and multi-step forecasts | @lutkepohl2005 [ch. 2--3]; @hyndman2021 [ch. 12] | @petropoulos2022 |
+| Forecast intervals | @lutkepohl2005 [ch. 3]; @hyndman2021 [ch. 5] | @gneiting2007; @fresoli2015; @fresoli2022 |
+| Accuracy measures and hold-out evaluation | @hyndman2021 [ch. 5] | @diebold1995; @hyndman2006; @cerqueira2020; @hewamalage2023 |
+| Comparison with univariate ARIMA | @hyndman2021 [ch. 9]; @box2015 [ch. 5] | @hyndman2008; @athanasopoulos2008; @makridakis2022 |
+| Conditional forecasts and scenarios | @kilian2017 [ch. 4] | @waggoner1999; @banbura2015; @antolin2021 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

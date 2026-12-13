@@ -1,0 +1,58 @@
+project:
+  type: book
+  output-dir: docs
+  post-render: single-file.R
+
+book:
+  title: "Multivariate Time Series Analysis and Forecasting"
+  author: "Muhammad Asmu'i bin Abdul Rahim"
+  chapters:
+    - index.qmd
+    - preface.qmd
+    - part: "Foundations"
+      chapters:
+        - chapters/01-introduction.qmd
+        - chapters/02-exploring.qmd
+        - chapters/03-stochastic.qmd
+    - part: "Vector Autoregressive Models"
+      chapters:
+        - chapters/04-var.qmd
+        - chapters/05-estimation.qmd
+        - chapters/06-structural-analysis.qmd
+        - chapters/07-forecasting.qmd
+    - part: "Non-Stationary Series and Long-Run Relationships"
+      chapters:
+        - chapters/08-unit-roots.qmd
+        - chapters/09-cointegration.qmd
+        - chapters/10-vecm.qmd
+    - part: "Extensions"
+      chapters:
+        - chapters/11-varma-varx.qmd
+        - chapters/12-svar.qmd
+        - chapters/13-volatility.qmd
+        - chapters/14-further-topics.qmd
+    - part: "Application"
+      chapters:
+        - chapters/15-case-study.qmd
+    - references.qmd
+  appendices:
+    - appendices/appendix-matrix.qmd
+    - appendices/appendix-r.qmd
+    - appendices/appendix-data.qmd
+
+bibliography: references.bib
+csl: apa.csl
+link-citations: true
+filters:
+  - chapter-refs.lua
+
+format:
+  html:
+    theme: cosmo
+    toc-depth: 3
+    code-fold: true
+
+execute:
+  freeze: auto
+  warning: false
+  message: false
