@@ -149,6 +149,133 @@ ggplot(sim, aes(t, value, colour = series)) +
 
 The idea that the past of one variable helps to predict another is known as **Granger causality** [@granger1969]. The term must be used with care. It refers to predictive content and not to cause and effect in the usual sense. For instance, a third variable that drives both series at different speeds may produce the same pattern. @shojaie2022 reviewed the continuing debate on this matter, together with recent extensions to high-dimensional and nonlinear series, while @runge2019 discussed the conditions needed before causal statements can be made from observed time series. The formal test is given in @sec-interpreting.
 
+## Multiple linear regression and the VAR model {#sec-mlr-var}
+
+Most readers will have met the **multiple linear regression (MLR)** model before meeting any multivariate time series model. With time series data, it is written as
+
+$$
+y_t = \beta_0 + \beta_1 x_{1t} + \beta_2 x_{2t} + \cdots + \beta_m x_{mt} + u_t ,
+\qquad t = 1, 2, \ldots, T,
+$$ {#eq-mlr}
+
+where $y_t$ is the dependent variable, $x_{1t}, \ldots, x_{mt}$ are the explanatory variables and $u_t$ is the error. The model has one dependent variable, and the explanatory variables are chosen by the researcher and are assumed to be exogenous, which means that they are not correlated with $u_t$. In addition, the errors are assumed to be uncorrelated over time.
+
+The VAR model looks different at first sight, but each of its equations is also a linear regression. For two variables and one lag, the VAR(1) model is
+
+$$
+\begin{aligned}
+y_{1t} &= c_1 + \phi_{11}\, y_{1,t-1} + \phi_{12}\, y_{2,t-1} + \varepsilon_{1t}, \\
+y_{2t} &= c_2 + \phi_{21}\, y_{1,t-1} + \phi_{22}\, y_{2,t-1} + \varepsilon_{2t},
+\end{aligned}
+\qquad
+\Sig = \begin{pmatrix} \sigma_{11} & \sigma_{12} \\ \sigma_{21} & \sigma_{22} \end{pmatrix},
+$$ {#eq-var-two}
+
+or $\y_t = \cons + \Phib \y_{t-1} + \eps_t$ in matrix form, where $\Sig = \Cov(\eps_t)$. It can be observed that every variable appears on the left-hand side of its own equation, and that the right-hand side contains only past values of all the variables. Hence, a VAR is a system of $k$ regressions that share the same explanatory variables. Because the explanatory variables are the same in every equation, estimating each equation separately by ordinary least squares (OLS) gives the same estimates as estimating the whole system at once [@lutkepohl2005, ch. 3; @hamilton1994, ch. 11]. This result is the reason why a VAR is easy to fit, and it is used again in @sec-estimation.
+
+The main differences between the two models are summarised in @tbl-mlr-var.
+
+| Aspect | Multiple linear regression | VAR model |
+|:-----------|:------------------------|:------------------------|
+| Dependent variables | One, $y_t$ | All $k$ variables, one equation each |
+| Role of the variables | Chosen in advance as dependent or explanatory | All treated as endogenous [@sims1980] |
+| Explanatory variables | Usually the current values $x_{1t}, \ldots, x_{mt}$ | Past values of every variable, $\y_{t-1}, \ldots, \y_{t-p}$ |
+| Relationship within the same month | Measured by the coefficients $\beta_j$ | Appears as the correlation between the errors, through $\sigma_{12}$ in $\Sig$ |
+| Feedback between the variables | Not allowed, since $x_t$ must not depend on $y_t$ | Allowed in both directions |
+| Assumption about the errors | Uncorrelated over time | Vector white noise: uncorrelated over time, but may be correlated across equations |
+| Estimation | OLS on one equation | OLS on each equation |
+| Number of coefficients | $m + 1$ | $k(kp + 1)$, plus $k(k+1)/2$ in $\Sig$ |
+| Forecasting $y_{T+1}$ | Requires the future value $x_{T+1}$ | Uses data up to time $T$ only, and forecasts all variables together |
+| Interpretation | Each $\beta_j$ is the effect of $x_j$ with the others held constant | Individual coefficients are hard to read, hence impulse responses are used (@sec-interpreting) |
+
+: Comparison of multiple linear regression and the VAR model {#tbl-mlr-var}
+
+Three of these differences deserve emphasis. Firstly, the regression requires a decision on which variable is $y$ and which is $x$. If the two variables affect each other within the same month, the explanatory variable is correlated with the error, and the OLS estimates are biased even in large samples. This problem is known as **simultaneity bias** [@hamilton1994, ch. 9]. The VAR avoids the decision, because no current value appears on the right-hand side. Secondly, the regression cannot forecast $y_{T+1}$ unless $x_{T+1}$ is known or forecast by another model. In contrast, the VAR produces forecasts of every variable from the data already observed. Thirdly, the errors of a regression on time series data are often autocorrelated, which makes the usual standard errors and $t$ tests unreliable. Furthermore, if the series are non-stationary, the regression may produce a spurious relationship [@granger1974], as discussed in @sec-unitroots.
+
+Between the two models lies the **dynamic regression**, or autoregressive distributed lag (ADL) model, which adds past values of $y_t$ and $x_t$ to @eq-mlr [@hyndman2021, ch. 10]. If the current value $x_t$ is left out, an ADL model is the same as one equation of a VAR. Such a single equation is sufficient when $x_t$ is strongly exogenous (@tbl-exogeneity), as in the lead-lag relationship of @eq-leadlag. When there is feedback, as in @eq-feedback, the other equation is also needed, and the model becomes a VAR.
+
+### Example with the production index
+
+The two models are now compared using the monthly growth rates of the manufacturing and electricity indices in @fig-ipi. The growth rate is $100 \times (\log I_t - \log I_{t-1})$, the percentage change from the previous month. Only the period from January 2021 is used, because the large fall and recovery in 2020 would dominate both models.
+
+```{r}
+#| label: mlr-var-data
+
+growth <- ipi |>
+  filter(Section != "Mining") |>
+  group_by(Section) |>
+  mutate(Growth = 100 * difference(log(Index))) |>
+  ungroup() |>
+  as_tibble() |>
+  select(Month, Section, Growth) |>
+  pivot_wider(names_from = Section, values_from = Growth) |>
+  filter(Month >= yearmonth("2021 Jan"))
+
+y <- as.matrix(growth[, c("Manufacturing", "Electricity")])
+```
+
+The regression of manufacturing growth on electricity growth in the same month gives the following result.
+
+```{r}
+#| label: mlr-fit
+
+mlr  <- lm(Manufacturing ~ Electricity, data = growth)
+mlr2 <- lm(Electricity ~ Manufacturing, data = growth)
+lb   <- Box.test(resid(mlr), lag = 12, type = "Ljung-Box")
+
+coef(summary(mlr)) |> round(3)
+```
+
+```{r}
+#| include: false
+
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+```
+
+The coefficient of electricity is `r f3(coef(mlr)[2])` and is significant, with $R^2 =$ `r f2(summary(mlr)$r.squared)`. However, the Ljung-Box test on the residuals at lag 12 gives $Q =$ `r formatC(lb$statistic, format = "f", digits = 1)` with a $p$-value below 0.001, hence the errors are autocorrelated and the assumption of the regression does not hold. In addition, the result depends on the choice of dependent variable. When electricity is regressed on manufacturing instead, the slope is `r f3(coef(mlr2)[2])`. If the two regressions described the same relationship, this slope would be the reciprocal of `r f3(coef(mlr)[2])`, which is `r f2(1 / coef(mlr)[2])`. This is because each regression minimises the errors in its own dependent variable only. Hence, the data alone do not say which of the two regressions is correct.
+
+The VAR(1) model in @eq-var-two is fitted below, first as two ordinary regressions with `lm()` and then with the function `VAR()` from the `vars` package [@pkg-vars]. The lag order $p = 1$ is the order chosen by the Schwarz criterion, which is introduced in @sec-estimation.
+
+```{r}
+#| label: var-fit
+
+lagged <- data.frame(y[-1, ], lag1 = y[-nrow(y), ])
+
+eq_manu <- lm(Manufacturing ~ lag1.Manufacturing + lag1.Electricity, data = lagged)
+eq_elec <- lm(Electricity   ~ lag1.Manufacturing + lag1.Electricity, data = lagged)
+
+var1 <- vars::VAR(y, p = 1, type = "const")
+
+# the two approaches give the same coefficients
+all.equal(unname(coef(eq_manu)[c(2, 3, 1)]), unname(coef(var1$varresult$Manufacturing)))
+```
+
+```{r}
+#| label: tbl-var-coef
+#| tbl-cap: "Estimated VAR(1) model for the monthly growth rates of manufacturing and electricity, January 2021 to November 2025. Standard errors are in parentheses."
+
+cell <- function(fit) {
+  s <- coef(summary(fit))
+  paste0(f3(s[, 1]), " (", f3(s[, 2]), ")")
+}
+tab <- rbind(cell(eq_manu), cell(eq_elec))
+dimnames(tab) <- list(c("Manufacturing", "Electricity"),
+                      c("Constant", "Manufacturing, $t-1$", "Electricity, $t-1$"))
+knitr::kable(tab, align = "r")
+
+r12   <- cor(resid(eq_manu), resid(eq_elec))
+fc    <- predict(var1, n.ahead = 1)$fcst
+gc_e  <- vars::causality(var1, cause = "Electricity")$Granger$p.value
+gc_m  <- vars::causality(var1, cause = "Manufacturing")$Granger$p.value
+```
+
+@tbl-var-coef shows that manufacturing growth depends on its own past and on the past growth of electricity, whereas neither past value is significant in the electricity equation. The relationship within the same month has not disappeared. It now appears as the correlation between the two residual series, which is `r f2(r12)`. Hence, the information that the regression placed in the coefficient `r f3(coef(mlr)[2])` is kept by the VAR in the matrix $\Sig$, and it is used again for structural analysis in @sec-svar.
+
+The VAR also produces forecasts that the regression cannot produce. Using data up to November 2025 only, the forecast growth for December 2025 is `r f2(fc$Manufacturing[1, "fcst"])`% for manufacturing and `r f2(fc$Electricity[1, "fcst"])`% for electricity. The regression would need the electricity growth for December 2025 before it could forecast manufacturing.
+
+Finally, the VAR shows whether a single equation would have been enough. Past electricity growth helps to predict manufacturing growth ($p$ = `r formatC(gc_e, format = "f", digits = 3)`), but past manufacturing growth does not help to predict electricity growth ($p$ = `r f2(gc_m)`). In this period, therefore, the relationship is of the lead-lag type, and a dynamic regression for manufacturing would be a reasonable alternative. This kind of test is the Granger causality test of @sec-interpreting. It is important to note that the conclusion holds for this period only, since Exercise 7 shows that it changes when 2020 is included.
+
 ## Examples from economics and business
 
 Multivariate time series models are used in many areas. @tbl-examples lists several published examples, most of which use Malaysian data.
@@ -197,6 +324,7 @@ It is also worth noting that real data contain unusual periods. The fall in 2020
 -   Endogenous variables are determined inside the system, whereas exogenous variables are determined outside it. The type of exogeneity needed depends on the purpose of the analysis.
 -   A lead-lag relationship runs in one direction, while a feedback relationship runs in both directions and requires a system of equations.
 -   Granger causality refers to predictive content, not to cause and effect.
+-   Each equation of a VAR is a linear regression on the past values of all the variables. Unlike a multiple linear regression, a VAR treats every variable as dependent, allows feedback, keeps the relationship within the same period in $\Sig$ and forecasts without future values of other variables.
 -   The modelling process follows identification, estimation and checking, with an additional decision about stationarity and cointegration.
 
 ## Exercises
@@ -225,6 +353,12 @@ It is also worth noting that real data contain unusual periods. The fall in 2020
 
 6.  Using the code for @fig-ipi, plot the original index (column `index`) instead of the seasonally adjusted index (column `index_sa`). Describe what changes in each section.
 
+7.  Repeat the example in @sec-mlr-var with all months from February 2015, by removing the line `filter(Month >= yearmonth("2021 Jan"))`.
+    a.  Compare the regression coefficient, the VAR coefficients and the residual correlation with @tbl-var-coef.
+    b.  Apply the two Granger causality tests. Is the relationship still of the lead-lag type? Explain how the months of 2020 may affect the answer.
+
+8.  A student regresses monthly retail sales on the Overnight Policy Rate in the same month and uses the fitted model to forecast sales for the next twelve months. Give two reasons why this approach may be unsuitable, and explain how a VAR deals with each of them.
+
 ## Sources and further reading {.unnumbered}
 
 | Section | Textbooks | Articles, software and data |
@@ -232,6 +366,7 @@ It is also worth noting that real data contain unusual periods. The fall in 2020
 | From one series to many | @lutkepohl2005 [ch. 1]; @tsay2014 [ch. 1]; @wei2019 [ch. 1] | @stock2001; @petropoulos2022 |
 | Endogenous and exogenous variables | @lutkepohl2005 [ch. 10]; @enders2014 [ch. 5] | @sims1980; @engle1983 |
 | Types of relationship: feedback and lead-lag | @box2015 [ch. 11]; @hyndman2021 [ch. 10] | @granger1969; @runge2019; @shojaie2022 |
+| Multiple linear regression and the VAR model | @lutkepohl2005 [ch. 3]; @hamilton1994 [ch. 9, 11]; @hyndman2021 [ch. 10] | @sims1980; @granger1974; @pkg-vars |
 | Examples from economics and business | @kilian2017 [ch. 1] | @ibrahim2003; @kilian2009; @raghavan2012; @zaidi2022; @hou2023 |
 | Outline of the modelling process | @box2015 [ch. 14]; @enders2014 [ch. 5] | @granger1974; @engle1987; @lenza2022 |
 

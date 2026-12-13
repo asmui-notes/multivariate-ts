@@ -83,7 +83,7 @@ Chapter 1
 :::
 
 ::: {.about}
-Why several series are modelled together, types of variables and relationships, and the modelling process.
+Why several series are modelled together, types of relationship, regression versus VAR, and the modelling process.
 :::
 
 :::

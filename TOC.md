@@ -11,8 +11,9 @@ Preface
 - 1.1 From one series to many
 - 1.2 Endogenous and exogenous variables
 - 1.3 Types of relationship: feedback and lead-lag
-- 1.4 Examples from economics and business
-- 1.5 Outline of the modelling process
+- 1.4 Multiple linear regression and the VAR model
+- 1.5 Examples from economics and business
+- 1.6 Outline of the modelling process
 
 **Chapter 2. Exploring Multivariate Data**
 

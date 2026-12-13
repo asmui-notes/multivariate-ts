@@ -398,10 +398,14 @@ window.Quarto = {
   <li><a href="#from-one-series-to-many" id="toc-from-one-series-to-many" class="nav-link active" data-scroll-target="#from-one-series-to-many"><span class="header-section-number">1.1</span> From one series to many</a></li>
   <li><a href="#endogenous-and-exogenous-variables" id="toc-endogenous-and-exogenous-variables" class="nav-link" data-scroll-target="#endogenous-and-exogenous-variables"><span class="header-section-number">1.2</span> Endogenous and exogenous variables</a></li>
   <li><a href="#types-of-relationship-feedback-and-lead-lag" id="toc-types-of-relationship-feedback-and-lead-lag" class="nav-link" data-scroll-target="#types-of-relationship-feedback-and-lead-lag"><span class="header-section-number">1.3</span> Types of relationship: feedback and lead-lag</a></li>
-  <li><a href="#examples-from-economics-and-business" id="toc-examples-from-economics-and-business" class="nav-link" data-scroll-target="#examples-from-economics-and-business"><span class="header-section-number">1.4</span> Examples from economics and business</a></li>
-  <li><a href="#outline-of-the-modelling-process" id="toc-outline-of-the-modelling-process" class="nav-link" data-scroll-target="#outline-of-the-modelling-process"><span class="header-section-number">1.5</span> Outline of the modelling process</a></li>
-  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">1.6</span> Summary</a></li>
-  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">1.7</span> Exercises</a></li>
+  <li><a href="#sec-mlr-var" id="toc-sec-mlr-var" class="nav-link" data-scroll-target="#sec-mlr-var"><span class="header-section-number">1.4</span> Multiple linear regression and the VAR model</a>
+  <ul class="collapse">
+  <li><a href="#example-with-the-production-index" id="toc-example-with-the-production-index" class="nav-link" data-scroll-target="#example-with-the-production-index"><span class="header-section-number">1.4.1</span> Example with the production index</a></li>
+  </ul></li>
+  <li><a href="#examples-from-economics-and-business" id="toc-examples-from-economics-and-business" class="nav-link" data-scroll-target="#examples-from-economics-and-business"><span class="header-section-number">1.5</span> Examples from economics and business</a></li>
+  <li><a href="#outline-of-the-modelling-process" id="toc-outline-of-the-modelling-process" class="nav-link" data-scroll-target="#outline-of-the-modelling-process"><span class="header-section-number">1.6</span> Outline of the modelling process</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">1.7</span> Summary</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">1.8</span> Exercises</a></li>
   <li><a href="#sources-and-further-reading" id="toc-sources-and-further-reading" class="nav-link" data-scroll-target="#sources-and-further-reading">Sources and further reading</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -658,13 +662,226 @@ Figure&nbsp;1.2: Simulated lead-lag relationship. The series y depends on the va
 </div>
 <p>The idea that the past of one variable helps to predict another is known as <strong>Granger causality</strong> <span class="citation" data-cites="granger1969">(<a href="../references.html#ref-granger1969" role="doc-biblioref">Granger, 1969</a>)</span>. The term must be used with care. It refers to predictive content and not to cause and effect in the usual sense. For instance, a third variable that drives both series at different speeds may produce the same pattern. <span class="citation" data-cites="shojaie2022">Shojaie &amp; Fox (<a href="../references.html#ref-shojaie2022" role="doc-biblioref">2022</a>)</span> reviewed the continuing debate on this matter, together with recent extensions to high-dimensional and nonlinear series, while <span class="citation" data-cites="runge2019">Runge et al. (<a href="../references.html#ref-runge2019" role="doc-biblioref">2019</a>)</span> discussed the conditions needed before causal statements can be made from observed time series. The formal test is given in <a href="06-structural-analysis.html" class="quarto-xref"><span>Chapter 6</span></a>.</p>
 </section>
-<section id="examples-from-economics-and-business" class="level2" data-number="1.4">
-<h2 data-number="1.4" class="anchored" data-anchor-id="examples-from-economics-and-business"><span class="header-section-number">1.4</span> Examples from economics and business</h2>
-<p>Multivariate time series models are used in many areas. <a href="#tbl-examples" class="quarto-xref">Table&nbsp;<span>1.3</span></a> lists several published examples, most of which use Malaysian data.</p>
+<section id="sec-mlr-var" class="level2" data-number="1.4">
+<h2 data-number="1.4" class="anchored" data-anchor-id="sec-mlr-var"><span class="header-section-number">1.4</span> Multiple linear regression and the VAR model</h2>
+<p>Most readers will have met the <strong>multiple linear regression (MLR)</strong> model before meeting any multivariate time series model. With time series data, it is written as</p>
+<p><span id="eq-mlr"><span class="math display">\[
+y_t = \beta_0 + \beta_1 x_{1t} + \beta_2 x_{2t} + \cdots + \beta_m x_{mt} + u_t ,
+\qquad t = 1, 2, \ldots, T,
+\tag{1.5}\]</span></span></p>
+<p>where <span class="math inline">\(y_t\)</span> is the dependent variable, <span class="math inline">\(x_{1t}, \ldots, x_{mt}\)</span> are the explanatory variables and <span class="math inline">\(u_t\)</span> is the error. The model has one dependent variable, and the explanatory variables are chosen by the researcher and are assumed to be exogenous, which means that they are not correlated with <span class="math inline">\(u_t\)</span>. In addition, the errors are assumed to be uncorrelated over time.</p>
+<p>The VAR model looks different at first sight, but each of its equations is also a linear regression. For two variables and one lag, the VAR(1) model is</p>
+<p><span id="eq-var-two"><span class="math display">\[
+\begin{aligned}
+y_{1t} &amp;= c_1 + \phi_{11}\, y_{1,t-1} + \phi_{12}\, y_{2,t-1} + \varepsilon_{1t}, \\
+y_{2t} &amp;= c_2 + \phi_{21}\, y_{1,t-1} + \phi_{22}\, y_{2,t-1} + \varepsilon_{2t},
+\end{aligned}
+\qquad
+\Sig = \begin{pmatrix} \sigma_{11} &amp; \sigma_{12} \\ \sigma_{21} &amp; \sigma_{22} \end{pmatrix},
+\tag{1.6}\]</span></span></p>
+<p>or <span class="math inline">\(\y_t = \cons + \Phib \y_{t-1} + \eps_t\)</span> in matrix form, where <span class="math inline">\(\Sig = \Cov(\eps_t)\)</span>. It can be observed that every variable appears on the left-hand side of its own equation, and that the right-hand side contains only past values of all the variables. Hence, a VAR is a system of <span class="math inline">\(k\)</span> regressions that share the same explanatory variables. Because the explanatory variables are the same in every equation, estimating each equation separately by ordinary least squares (OLS) gives the same estimates as estimating the whole system at once <span class="citation" data-cites="lutkepohl2005 hamilton1994">(<a href="../references.html#ref-lutkepohl2005" role="doc-biblioref">Lütkepohl, 2005</a>, ch.&nbsp;3; <a href="../references.html#ref-hamilton1994" role="doc-biblioref">Hamilton, 1994</a>, ch.&nbsp;11)</span>. This result is the reason why a VAR is easy to fit, and it is used again in <a href="05-estimation.html" class="quarto-xref"><span>Chapter 5</span></a>.</p>
+<p>The main differences between the two models are summarised in <a href="#tbl-mlr-var" class="quarto-xref">Table&nbsp;<span>1.3</span></a>.</p>
+<div id="tbl-mlr-var" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-mlr-var-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1.3: Comparison of multiple linear regression and the VAR model
+</figcaption>
+<div aria-describedby="tbl-mlr-var-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 19%">
+<col style="width: 40%">
+<col style="width: 40%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Aspect</th>
+<th style="text-align: left;">Multiple linear regression</th>
+<th style="text-align: left;">VAR model</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Dependent variables</td>
+<td style="text-align: left;">One, <span class="math inline">\(y_t\)</span></td>
+<td style="text-align: left;">All <span class="math inline">\(k\)</span> variables, one equation each</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Role of the variables</td>
+<td style="text-align: left;">Chosen in advance as dependent or explanatory</td>
+<td style="text-align: left;">All treated as endogenous <span class="citation" data-cites="sims1980">(<a href="../references.html#ref-sims1980" role="doc-biblioref">Sims, 1980</a>)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Explanatory variables</td>
+<td style="text-align: left;">Usually the current values <span class="math inline">\(x_{1t}, \ldots, x_{mt}\)</span></td>
+<td style="text-align: left;">Past values of every variable, <span class="math inline">\(\y_{t-1}, \ldots, \y_{t-p}\)</span></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Relationship within the same month</td>
+<td style="text-align: left;">Measured by the coefficients <span class="math inline">\(\beta_j\)</span></td>
+<td style="text-align: left;">Appears as the correlation between the errors, through <span class="math inline">\(\sigma_{12}\)</span> in <span class="math inline">\(\Sig\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Feedback between the variables</td>
+<td style="text-align: left;">Not allowed, since <span class="math inline">\(x_t\)</span> must not depend on <span class="math inline">\(y_t\)</span></td>
+<td style="text-align: left;">Allowed in both directions</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Assumption about the errors</td>
+<td style="text-align: left;">Uncorrelated over time</td>
+<td style="text-align: left;">Vector white noise: uncorrelated over time, but may be correlated across equations</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Estimation</td>
+<td style="text-align: left;">OLS on one equation</td>
+<td style="text-align: left;">OLS on each equation</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Number of coefficients</td>
+<td style="text-align: left;"><span class="math inline">\(m + 1\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(k(kp + 1)\)</span>, plus <span class="math inline">\(k(k+1)/2\)</span> in <span class="math inline">\(\Sig\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Forecasting <span class="math inline">\(y_{T+1}\)</span></td>
+<td style="text-align: left;">Requires the future value <span class="math inline">\(x_{T+1}\)</span></td>
+<td style="text-align: left;">Uses data up to time <span class="math inline">\(T\)</span> only, and forecasts all variables together</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Interpretation</td>
+<td style="text-align: left;">Each <span class="math inline">\(\beta_j\)</span> is the effect of <span class="math inline">\(x_j\)</span> with the others held constant</td>
+<td style="text-align: left;">Individual coefficients are hard to read, hence impulse responses are used (<a href="06-structural-analysis.html" class="quarto-xref"><span>Chapter 6</span></a>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>Three of these differences deserve emphasis. Firstly, the regression requires a decision on which variable is <span class="math inline">\(y\)</span> and which is <span class="math inline">\(x\)</span>. If the two variables affect each other within the same month, the explanatory variable is correlated with the error, and the OLS estimates are biased even in large samples. This problem is known as <strong>simultaneity bias</strong> <span class="citation" data-cites="hamilton1994">(<a href="../references.html#ref-hamilton1994" role="doc-biblioref">Hamilton, 1994</a>, ch.&nbsp;9)</span>. The VAR avoids the decision, because no current value appears on the right-hand side. Secondly, the regression cannot forecast <span class="math inline">\(y_{T+1}\)</span> unless <span class="math inline">\(x_{T+1}\)</span> is known or forecast by another model. In contrast, the VAR produces forecasts of every variable from the data already observed. Thirdly, the errors of a regression on time series data are often autocorrelated, which makes the usual standard errors and <span class="math inline">\(t\)</span> tests unreliable. Furthermore, if the series are non-stationary, the regression may produce a spurious relationship <span class="citation" data-cites="granger1974">(<a href="../references.html#ref-granger1974" role="doc-biblioref">Granger &amp; Newbold, 1974</a>)</span>, as discussed in <a href="08-unit-roots.html" class="quarto-xref"><span>Chapter 8</span></a>.</p>
+<p>Between the two models lies the <strong>dynamic regression</strong>, or autoregressive distributed lag (ADL) model, which adds past values of <span class="math inline">\(y_t\)</span> and <span class="math inline">\(x_t\)</span> to <a href="#eq-mlr" class="quarto-xref">Equation&nbsp;<span>1.5</span></a>. If the current value <span class="math inline">\(x_t\)</span> is left out, an ADL model is the same as one equation of a VAR. Such a single equation is sufficient when <span class="math inline">\(x_t\)</span> is strongly exogenous (<a href="#tbl-exogeneity" class="quarto-xref">Table&nbsp;<span>1.2</span></a>), as in the lead-lag relationship of <a href="#eq-leadlag" class="quarto-xref">Equation&nbsp;<span>1.3</span></a>. When there is feedback, as in <a href="#eq-feedback" class="quarto-xref">Equation&nbsp;<span>1.4</span></a>, the other equation is also needed, and the model becomes a VAR.</p>
+<section id="example-with-the-production-index" class="level3" data-number="1.4.1">
+<h3 data-number="1.4.1" class="anchored" data-anchor-id="example-with-the-production-index"><span class="header-section-number">1.4.1</span> Example with the production index</h3>
+<p>The two models are now compared using the monthly growth rates of the manufacturing and electricity indices in <a href="#fig-ipi" class="quarto-xref">Figure&nbsp;<span>1.1</span></a>. The growth rate is <span class="math inline">\(100 \times (\log I_t - \log I_{t-1})\)</span>, the percentage change from the previous month. Only the period from January 2021 is used, because the large fall and recovery in 2020 would dominate both models.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>growth <span class="ot">&lt;-</span> ipi <span class="sc">|&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Section <span class="sc">!=</span> <span class="st">"Mining"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Section) <span class="sc">|&gt;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Growth =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">difference</span>(<span class="fu">log</span>(Index))) <span class="sc">|&gt;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as_tibble</span>() <span class="sc">|&gt;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(Month, Section, Growth) <span class="sc">|&gt;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> Section, <span class="at">values_from =</span> Growth) <span class="sc">|&gt;</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Month <span class="sc">&gt;=</span> <span class="fu">yearmonth</span>(<span class="st">"2021 Jan"</span>))</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>y <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(growth[, <span class="fu">c</span>(<span class="st">"Manufacturing"</span>, <span class="st">"Electricity"</span>)])</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+</div>
+<p>The regression of manufacturing growth on electricity growth in the same month gives the following result.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>mlr  <span class="ot">&lt;-</span> <span class="fu">lm</span>(Manufacturing <span class="sc">~</span> Electricity, <span class="at">data =</span> growth)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>mlr2 <span class="ot">&lt;-</span> <span class="fu">lm</span>(Electricity <span class="sc">~</span> Manufacturing, <span class="at">data =</span> growth)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>lb   <span class="ot">&lt;-</span> <span class="fu">Box.test</span>(<span class="fu">resid</span>(mlr), <span class="at">lag =</span> <span class="dv">12</span>, <span class="at">type =</span> <span class="st">"Ljung-Box"</span>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu">coef</span>(<span class="fu">summary</span>(mlr)) <span class="sc">|&gt;</span> <span class="fu">round</span>(<span class="dv">3</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>            Estimate Std. Error t value Pr(&gt;|t|)
+(Intercept)    0.202      0.229   0.880    0.383
+Electricity    0.580      0.108   5.348    0.000</code></pre>
+</div>
+</div>
+<p>The coefficient of electricity is 0.580 and is significant, with <span class="math inline">\(R^2 =\)</span> 0.33. However, the Ljung-Box test on the residuals at lag 12 gives <span class="math inline">\(Q =\)</span> 38.2 with a <span class="math inline">\(p\)</span>-value below 0.001, hence the errors are autocorrelated and the assumption of the regression does not hold. In addition, the result depends on the choice of dependent variable. When electricity is regressed on manufacturing instead, the slope is 0.576. If the two regressions described the same relationship, this slope would be the reciprocal of 0.580, which is 1.72. This is because each regression minimises the errors in its own dependent variable only. Hence, the data alone do not say which of the two regressions is correct.</p>
+<p>The VAR(1) model in <a href="#eq-var-two" class="quarto-xref">Equation&nbsp;<span>1.6</span></a> is fitted below, first as two ordinary regressions with <code>lm()</code> and then with the function <code>VAR()</code> from the <code>vars</code> package <span class="citation" data-cites="pkg-vars">(<a href="../references.html#ref-pkg-vars" role="doc-biblioref">Pfaff, 2024</a>)</span>. The lag order <span class="math inline">\(p = 1\)</span> is the order chosen by the Schwarz criterion, which is introduced in <a href="05-estimation.html" class="quarto-xref"><span>Chapter 5</span></a>.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>lagged <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(y[<span class="sc">-</span><span class="dv">1</span>, ], <span class="at">lag1 =</span> y[<span class="sc">-</span><span class="fu">nrow</span>(y), ])</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>eq_manu <span class="ot">&lt;-</span> <span class="fu">lm</span>(Manufacturing <span class="sc">~</span> lag1.Manufacturing <span class="sc">+</span> lag1.Electricity, <span class="at">data =</span> lagged)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>eq_elec <span class="ot">&lt;-</span> <span class="fu">lm</span>(Electricity   <span class="sc">~</span> lag1.Manufacturing <span class="sc">+</span> lag1.Electricity, <span class="at">data =</span> lagged)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>var1 <span class="ot">&lt;-</span> vars<span class="sc">::</span><span class="fu">VAR</span>(y, <span class="at">p =</span> <span class="dv">1</span>, <span class="at">type =</span> <span class="st">"const"</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co"># the two approaches give the same coefficients</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="fu">all.equal</span>(<span class="fu">unname</span>(<span class="fu">coef</span>(eq_manu)[<span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">1</span>)]), <span class="fu">unname</span>(<span class="fu">coef</span>(var1<span class="sc">$</span>varresult<span class="sc">$</span>Manufacturing)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>cell <span class="ot">&lt;-</span> <span class="cf">function</span>(fit) {</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  s <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">summary</span>(fit))</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">paste0</span>(<span class="fu">f3</span>(s[, <span class="dv">1</span>]), <span class="st">" ("</span>, <span class="fu">f3</span>(s[, <span class="dv">2</span>]), <span class="st">")"</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">cell</span>(eq_manu), <span class="fu">cell</span>(eq_elec))</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="fu">dimnames</span>(tab) <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="st">"Manufacturing"</span>, <span class="st">"Electricity"</span>),</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>                      <span class="fu">c</span>(<span class="st">"Constant"</span>, <span class="st">"Manufacturing, $t-1$"</span>, <span class="st">"Electricity, $t-1$"</span>))</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab, <span class="at">align =</span> <span class="st">"r"</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>r12   <span class="ot">&lt;-</span> <span class="fu">cor</span>(<span class="fu">resid</span>(eq_manu), <span class="fu">resid</span>(eq_elec))</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>fc    <span class="ot">&lt;-</span> <span class="fu">predict</span>(var1, <span class="at">n.ahead =</span> <span class="dv">1</span>)<span class="sc">$</span>fcst</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>gc_e  <span class="ot">&lt;-</span> vars<span class="sc">::</span><span class="fu">causality</span>(var1, <span class="at">cause =</span> <span class="st">"Electricity"</span>)<span class="sc">$</span>Granger<span class="sc">$</span>p.value</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>gc_m  <span class="ot">&lt;-</span> vars<span class="sc">::</span><span class="fu">causality</span>(var1, <span class="at">cause =</span> <span class="st">"Manufacturing"</span>)<span class="sc">$</span>Granger<span class="sc">$</span>p.value</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div id="tbl-var-coef" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-var-coef-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1.4: Estimated VAR(1) model for the monthly growth rates of manufacturing and electricity, January 2021 to November 2025. Standard errors are in parentheses.
+</figcaption>
+<div aria-describedby="tbl-var-coef-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="do-not-create-environment cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 30%">
+<col style="width: 27%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Constant</th>
+<th style="text-align: right;">Manufacturing, <span class="math inline">\(t-1\)</span></th>
+<th style="text-align: right;">Electricity, <span class="math inline">\(t-1\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Manufacturing</td>
+<td style="text-align: right;">0.478 (0.253)</td>
+<td style="text-align: right;">-0.608 (0.146)</td>
+<td style="text-align: right;">0.434 (0.146)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Electricity</td>
+<td style="text-align: right;">0.275 (0.287)</td>
+<td style="text-align: right;">-0.109 (0.165)</td>
+<td style="text-align: right;">0.177 (0.166)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><a href="#tbl-var-coef" class="quarto-xref">Table&nbsp;<span>1.4</span></a> shows that manufacturing growth depends on its own past and on the past growth of electricity, whereas neither past value is significant in the electricity equation. The relationship within the same month has not disappeared. It now appears as the correlation between the two residual series, which is 0.61. Hence, the information that the regression placed in the coefficient 0.580 is kept by the VAR in the matrix <span class="math inline">\(\Sig\)</span>, and it is used again for structural analysis in <a href="12-svar.html" class="quarto-xref"><span>Chapter 12</span></a>.</p>
+<p>The VAR also produces forecasts that the regression cannot produce. Using data up to November 2025 only, the forecast growth for December 2025 is 1.84% for manufacturing and 0.69% for electricity. The regression would need the electricity growth for December 2025 before it could forecast manufacturing.</p>
+<p>Finally, the VAR shows whether a single equation would have been enough. Past electricity growth helps to predict manufacturing growth (<span class="math inline">\(p\)</span> = 0.004), but past manufacturing growth does not help to predict electricity growth (<span class="math inline">\(p\)</span> = 0.51). In this period, therefore, the relationship is of the lead-lag type, and a dynamic regression for manufacturing would be a reasonable alternative. This kind of test is the Granger causality test of <a href="06-structural-analysis.html" class="quarto-xref"><span>Chapter 6</span></a>. It is important to note that the conclusion holds for this period only, since Exercise 7 shows that it changes when 2020 is included.</p>
+</section>
+</section>
+<section id="examples-from-economics-and-business" class="level2" data-number="1.5">
+<h2 data-number="1.5" class="anchored" data-anchor-id="examples-from-economics-and-business"><span class="header-section-number">1.5</span> Examples from economics and business</h2>
+<p>Multivariate time series models are used in many areas. <a href="#tbl-examples" class="quarto-xref">Table&nbsp;<span>1.5</span></a> lists several published examples, most of which use Malaysian data.</p>
 <div id="tbl-examples" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-examples-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;1.3: Published examples of multivariate time series analysis
+Table&nbsp;1.5: Published examples of multivariate time series analysis
 </figcaption>
 <div aria-describedby="tbl-examples-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -720,8 +937,8 @@ Table&nbsp;1.3: Published examples of multivariate time series analysis
 </div>
 <p>Several points can be drawn from these studies. Firstly, the variables are selected because theory or prior knowledge suggests that they are related, and not because they happen to be available. Secondly, the model depends on the purpose, where a structural VAR is used for questions about shocks and a reduced-form VAR is used for forecasting. Thirdly, the relationship may change over time. For example, <span class="citation" data-cites="raghavan2012">Raghavan et al. (<a href="../references.html#ref-raghavan2012" role="doc-biblioref">2012</a>)</span> found that the way monetary policy affects the Malaysian economy changed after the 1997 Asian financial crisis.</p>
 </section>
-<section id="outline-of-the-modelling-process" class="level2" data-number="1.5">
-<h2 data-number="1.5" class="anchored" data-anchor-id="outline-of-the-modelling-process"><span class="header-section-number">1.5</span> Outline of the modelling process</h2>
+<section id="outline-of-the-modelling-process" class="level2" data-number="1.6">
+<h2 data-number="1.6" class="anchored" data-anchor-id="outline-of-the-modelling-process"><span class="header-section-number">1.6</span> Outline of the modelling process</h2>
 <p>The modelling process in this book extends the familiar Box-Jenkins steps of identification, estimation and diagnostic checking <span class="citation" data-cites="box2015">(<a href="../references.html#ref-box2015" role="doc-biblioref">Box et al., 2015</a>)</span>. The main addition is a decision about non-stationary series, as shown in <a href="#fig-process" class="quarto-xref">Figure&nbsp;<span>1.3</span></a>.</p>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
@@ -754,19 +971,20 @@ Figure&nbsp;1.3: Outline of the multivariate modelling process used in this book
 <p>The decision in the middle of the figure is important. If non-stationary series are regressed on each other without care, a significant relationship may be found where none exists <span class="citation" data-cites="granger1974">(<a href="../references.html#ref-granger1974" role="doc-biblioref">Granger &amp; Newbold, 1974</a>)</span>. On the other hand, if the series are cointegrated, differencing all of them removes useful information about the long-run relationship <span class="citation" data-cites="engle1987">(<a href="../references.html#ref-engle1987" role="doc-biblioref">Engle &amp; Granger, 1987</a>)</span>. This problem is the subject of <a href="08-unit-roots.html" class="quarto-xref"><span>Chapter 8</span></a> to <a href="10-vecm.html" class="quarto-xref"><span>Chapter 10</span></a>.</p>
 <p>It is also worth noting that real data contain unusual periods. The fall in 2020 in <a href="#fig-ipi" class="quarto-xref">Figure&nbsp;<span>1.1</span></a> is an example. <span class="citation" data-cites="lenza2022">Lenza &amp; Primiceri (<a href="../references.html#ref-lenza2022" role="doc-biblioref">2022</a>)</span> studied how such observations should be handled in a VAR. They found that dropping them may be acceptable for estimating the parameters, but it is not appropriate for forecasting because it may underestimate the uncertainty. This matter will appear several times in the following chapters.</p>
 </section>
-<section id="summary" class="level2" data-number="1.6">
-<h2 data-number="1.6" class="anchored" data-anchor-id="summary"><span class="header-section-number">1.6</span> Summary</h2>
+<section id="summary" class="level2" data-number="1.7">
+<h2 data-number="1.7" class="anchored" data-anchor-id="summary"><span class="header-section-number">1.7</span> Summary</h2>
 <ul>
 <li>A multivariate time series is a vector <span class="math inline">\(\y_t\)</span> of <span class="math inline">\(k\)</span> variables observed at the same time points.</li>
 <li>Several series are modelled jointly to describe their relationship, to improve forecasts and to study the effect of shocks.</li>
 <li>Endogenous variables are determined inside the system, whereas exogenous variables are determined outside it. The type of exogeneity needed depends on the purpose of the analysis.</li>
 <li>A lead-lag relationship runs in one direction, while a feedback relationship runs in both directions and requires a system of equations.</li>
 <li>Granger causality refers to predictive content, not to cause and effect.</li>
+<li>Each equation of a VAR is a linear regression on the past values of all the variables. Unlike a multiple linear regression, a VAR treats every variable as dependent, allows feedback, keeps the relationship within the same period in <span class="math inline">\(\Sig\)</span> and forecasts without future values of other variables.</li>
 <li>The modelling process follows identification, estimation and checking, with an additional decision about stationarity and cointegration.</li>
 </ul>
 </section>
-<section id="exercises" class="level2" data-number="1.7">
-<h2 data-number="1.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">1.7</span> Exercises</h2>
+<section id="exercises" class="level2" data-number="1.8">
+<h2 data-number="1.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">1.8</span> Exercises</h2>
 <ol type="1">
 <li><p>Explain the difference between a multivariate time series and <span class="math inline">\(k\)</span> separate univariate time series. What information is lost when the series are modelled separately?</p></li>
 <li><p>For each set of variables below, state which variables may be treated as endogenous and which as exogenous for Malaysia. Give a reason for each answer.</p>
@@ -787,8 +1005,14 @@ y_t &amp;= 0.4\, x_{t-1} + 0.3\, y_{t-1} + \varepsilon_{2t}.
 <li>Change one element of <span class="math inline">\(\Phib\)</span> so that the system has feedback.</li>
 </ol></li>
 <li><p>Daily sales of umbrellas are found to lead daily flood reports by two days. Discuss whether umbrella sales cause floods, and relate the answer to Granger causality.</p></li>
-<li><p>Find one article published in the last five years that applies a multivariate time series model to Malaysian data. State the variables, the model and the purpose, and add it as a new row to <a href="#tbl-examples" class="quarto-xref">Table&nbsp;<span>1.3</span></a>.</p></li>
+<li><p>Find one article published in the last five years that applies a multivariate time series model to Malaysian data. State the variables, the model and the purpose, and add it as a new row to <a href="#tbl-examples" class="quarto-xref">Table&nbsp;<span>1.5</span></a>.</p></li>
 <li><p>Using the code for <a href="#fig-ipi" class="quarto-xref">Figure&nbsp;<span>1.1</span></a>, plot the original index (column <code>index</code>) instead of the seasonally adjusted index (column <code>index_sa</code>). Describe what changes in each section.</p></li>
+<li><p>Repeat the example in <a href="#sec-mlr-var" class="quarto-xref"><span>Section 1.4</span></a> with all months from February 2015, by removing the line <code>filter(Month &gt;= yearmonth("2021 Jan"))</code>.</p>
+<ol type="a">
+<li>Compare the regression coefficient, the VAR coefficients and the residual correlation with <a href="#tbl-var-coef" class="quarto-xref">Table&nbsp;<span>1.4</span></a>.</li>
+<li>Apply the two Granger causality tests. Is the relationship still of the lead-lag type? Explain how the months of 2020 may affect the answer.</li>
+</ol></li>
+<li><p>A student regresses monthly retail sales on the Overnight Policy Rate in the same month and uses the fitted model to forecast sales for the next twelve months. Give two reasons why this approach may be unsuitable, and explain how a VAR deals with each of them.</p></li>
 </ol>
 </section>
 <section id="sources-and-further-reading" class="level2 unnumbered">
@@ -823,11 +1047,16 @@ y_t &amp;= 0.4\, x_{t-1} + 0.3\, y_{t-1} + \varepsilon_{2t}.
 <td style="text-align: left;"><span class="citation" data-cites="granger1969">Granger (<a href="../references.html#ref-granger1969" role="doc-biblioref">1969</a>)</span>; <span class="citation" data-cites="runge2019">Runge et al. (<a href="../references.html#ref-runge2019" role="doc-biblioref">2019</a>)</span>; <span class="citation" data-cites="shojaie2022">Shojaie &amp; Fox (<a href="../references.html#ref-shojaie2022" role="doc-biblioref">2022</a>)</span></td>
 </tr>
 <tr class="even">
+<td style="text-align: left;">Multiple linear regression and the VAR model</td>
+<td style="text-align: left;"><span class="citation" data-cites="lutkepohl2005">Lütkepohl (<a href="../references.html#ref-lutkepohl2005" role="doc-biblioref">2005</a>, ch.&nbsp;3)</span>; <span class="citation" data-cites="hamilton1994">Hamilton (<a href="../references.html#ref-hamilton1994" role="doc-biblioref">1994</a>, ch.&nbsp;9, 11)</span>; <span class="citation" data-cites="hyndman2021">Hyndman &amp; Athanasopoulos (<a href="../references.html#ref-hyndman2021" role="doc-biblioref">2021</a>, ch.&nbsp;10)</span></td>
+<td style="text-align: left;"><span class="citation" data-cites="sims1980">Sims (<a href="../references.html#ref-sims1980" role="doc-biblioref">1980</a>)</span>; <span class="citation" data-cites="granger1974">Granger &amp; Newbold (<a href="../references.html#ref-granger1974" role="doc-biblioref">1974</a>)</span>; <span class="citation" data-cites="pkg-vars">Pfaff (<a href="../references.html#ref-pkg-vars" role="doc-biblioref">2024</a>)</span></td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">Examples from economics and business</td>
 <td style="text-align: left;"><span class="citation" data-cites="kilian2017">Kilian &amp; Lütkepohl (<a href="../references.html#ref-kilian2017" role="doc-biblioref">2017</a>, ch.&nbsp;1)</span></td>
 <td style="text-align: left;"><span class="citation" data-cites="ibrahim2003">Ibrahim &amp; Aziz (<a href="../references.html#ref-ibrahim2003" role="doc-biblioref">2003</a>)</span>; <span class="citation" data-cites="kilian2009">Kilian (<a href="../references.html#ref-kilian2009" role="doc-biblioref">2009</a>)</span>; <span class="citation" data-cites="raghavan2012">Raghavan et al. (<a href="../references.html#ref-raghavan2012" role="doc-biblioref">2012</a>)</span>; <span class="citation" data-cites="zaidi2022">Zaidi et al. (<a href="../references.html#ref-zaidi2022" role="doc-biblioref">2022</a>)</span>; <span class="citation" data-cites="hou2023">Hou et al. (<a href="../references.html#ref-hou2023" role="doc-biblioref">2023</a>)</span></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">Outline of the modelling process</td>
 <td style="text-align: left;"><span class="citation" data-cites="box2015">Box et al. (<a href="../references.html#ref-box2015" role="doc-biblioref">2015</a>, ch.&nbsp;14)</span>; <span class="citation" data-cites="enders2014">Enders (<a href="../references.html#ref-enders2014" role="doc-biblioref">2014</a>, ch.&nbsp;5)</span></td>
 <td style="text-align: left;"><span class="citation" data-cites="granger1974">Granger &amp; Newbold (<a href="../references.html#ref-granger1974" role="doc-biblioref">1974</a>)</span>; <span class="citation" data-cites="engle1987">Engle &amp; Granger (<a href="../references.html#ref-engle1987" role="doc-biblioref">1987</a>)</span>; <span class="citation" data-cites="lenza2022">Lenza &amp; Primiceri (<a href="../references.html#ref-lenza2022" role="doc-biblioref">2022</a>)</span></td>
@@ -860,6 +1089,9 @@ Granger, C. W. J. (1969). Investigating causal relations by econometric models a
 Granger, C. W. J., &amp; Newbold, P. (1974). Spurious regressions in econometrics. <em>Journal of Econometrics</em>, <em>2</em>(2), 111–120. <a href="https://doi.org/10.1016/0304-4076(74)90034-7">https://doi.org/10.1016/0304-4076(74)90034-7</a>
 </div>
 <div class="csl-entry" role="listitem">
+Hamilton, J. D. (1994). <em>Time series analysis</em>. Princeton University Press. <a href="https://doi.org/10.1515/9780691218632">https://doi.org/10.1515/9780691218632</a>
+</div>
+<div class="csl-entry" role="listitem">
 Hou, P. S., Fadzil, L. M., Manickam, S., &amp; Al-Shareeda, M. A. (2023). Vector autoregression model-based forecasting of reference evapotranspiration in <span>Malaysia</span>. <em>Sustainability</em>, <em>15</em>(4), 3675. <a href="https://doi.org/10.3390/su15043675">https://doi.org/10.3390/su15043675</a>
 </div>
 <div class="csl-entry" role="listitem">
@@ -882,6 +1114,9 @@ Lütkepohl, H. (2005). <em>New introduction to multiple time series analysis</em
 </div>
 <div class="csl-entry" role="listitem">
 Petropoulos, F., Apiletti, D., Assimakopoulos, V., Babai, M. Z., Barrow, D. K., Ben Taieb, S., Bergmeir, C., Bessa, R. J., Bijak, J., Boylan, J. E., Browell, J., Carnevale, C., Castle, J. L., Cirillo, P., Clements, M. P., Cordeiro, C., Cyrino Oliveira, F. L., De Baets, S., Dokumentov, A., … Ziel, F. (2022). Forecasting: Theory and practice. <em>International Journal of Forecasting</em>, <em>38</em>(3), 705–871. <a href="https://doi.org/10.1016/j.ijforecast.2021.11.001">https://doi.org/10.1016/j.ijforecast.2021.11.001</a>
+</div>
+<div class="csl-entry" role="listitem">
+Pfaff, B. (2024). <em><span class="nocase">vars</span>: <span>VAR</span> modelling</em> (Version 1.6-1) [Computer software]. <a href="https://CRAN.R-project.org/package=vars">https://CRAN.R-project.org/package=vars</a>
 </div>
 <div class="csl-entry" role="listitem">
 Raghavan, M., Silvapulle, P., &amp; Athanasopoulos, G. (2012). Structural <span>VAR</span> models for <span>Malaysian</span> monetary policy analysis during the pre- and post-1997 <span>Asian</span> crisis periods. <em>Applied Economics</em>, <em>44</em>(29), 3841–3856. <a href="https://doi.org/10.1080/00036846.2011.581360">https://doi.org/10.1080/00036846.2011.581360</a>
@@ -932,6 +1167,9 @@ Granger, C. W. J. (1969). Investigating causal relations by econometric models a
 <div id="ref-granger1974" class="csl-entry" role="listitem">
 Granger, C. W. J., &amp; Newbold, P. (1974). Spurious regressions in econometrics. <em>Journal of Econometrics</em>, <em>2</em>(2), 111–120. <a href="https://doi.org/10.1016/0304-4076(74)90034-7">https://doi.org/10.1016/0304-4076(74)90034-7</a>
 </div>
+<div id="ref-hamilton1994" class="csl-entry" role="listitem">
+Hamilton, J. D. (1994). <em>Time series analysis</em>. Princeton University Press. <a href="https://doi.org/10.1515/9780691218632">https://doi.org/10.1515/9780691218632</a>
+</div>
 <div id="ref-hou2023" class="csl-entry" role="listitem">
 Hou, P. S., Fadzil, L. M., Manickam, S., &amp; Al-Shareeda, M. A. (2023). Vector autoregression model-based forecasting of reference evapotranspiration in <span>Malaysia</span>. <em>Sustainability</em>, <em>15</em>(4), 3675. <a href="https://doi.org/10.3390/su15043675">https://doi.org/10.3390/su15043675</a>
 </div>
@@ -955,6 +1193,9 @@ Lütkepohl, H. (2005). <em>New introduction to multiple time series analysis</em
 </div>
 <div id="ref-petropoulos2022" class="csl-entry" role="listitem">
 Petropoulos, F., Apiletti, D., Assimakopoulos, V., Babai, M. Z., Barrow, D. K., Ben Taieb, S., Bergmeir, C., Bessa, R. J., Bijak, J., Boylan, J. E., Browell, J., Carnevale, C., Castle, J. L., Cirillo, P., Clements, M. P., Cordeiro, C., Cyrino Oliveira, F. L., De Baets, S., Dokumentov, A., … Ziel, F. (2022). Forecasting: Theory and practice. <em>International Journal of Forecasting</em>, <em>38</em>(3), 705–871. <a href="https://doi.org/10.1016/j.ijforecast.2021.11.001">https://doi.org/10.1016/j.ijforecast.2021.11.001</a>
+</div>
+<div id="ref-pkg-vars" class="csl-entry" role="listitem">
+Pfaff, B. (2024). <em><span class="nocase">vars</span>: <span>VAR</span> modelling</em> (Version 1.6-1) [Computer software]. <a href="https://CRAN.R-project.org/package=vars">https://CRAN.R-project.org/package=vars</a>
 </div>
 <div id="ref-raghavan2012" class="csl-entry" role="listitem">
 Raghavan, M., Silvapulle, P., &amp; Athanasopoulos, G. (2012). Structural <span>VAR</span> models for <span>Malaysian</span> monetary policy analysis during the pre- and post-1997 <span>Asian</span> crisis periods. <em>Applied Economics</em>, <em>44</em>(29), 3841–3856. <a href="https://doi.org/10.1080/00036846.2011.581360">https://doi.org/10.1080/00036846.2011.581360</a>
