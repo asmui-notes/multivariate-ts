@@ -83,5 +83,8 @@ new <- vapply(pages, embed_page, TRUE)
 dirs <- list.dirs(out, recursive = TRUE)
 unlink(dirs[grepl("(/site_libs|_files)$", dirs)], recursive = TRUE)
 
+# tells GitHub Pages to publish the files as they are
+file.create(file.path(out, ".nojekyll"))
+
 cat(sprintf("Single-file pages: %d new, %d in total (largest %.1f MB)\n", sum(new), length(pages),
             max(file.size(pages)) / 1024^2))
