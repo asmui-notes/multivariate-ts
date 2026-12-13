@@ -1,27 +1,402 @@
 # Forecasting with VAR Models {#sec-forecasting}
 
+{{< include ../_notation.qmd >}}
+
+Set up the R programming environment for Chapter 7.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+aqua   <- "#00b894"
+
+# monthly growth of the IPI by section, in percent
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month[-1]
+G     <- 100 * diff(log(as.matrix(ipi_wide[, -1])))
+
+# the period used in Part II, and the VAR(1) model chosen in Chapter 5
+y      <- G[year(month) >= 2021, ]
+months <- month[year(month) >= 2021]
+var1   <- vars::VAR(y, p = 1, type = "const")
+
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+```
+
+Forecasting is the task for which the VAR model has been most successful [@stock2001]. This chapter shows how forecasts and their intervals are computed from a VAR, how the accuracy of forecasts is measured on data that were not used for estimation, and how the VAR compares with univariate ARIMA models for the IPI growth rates. The last section shows how a VAR can produce forecasts under an assumed future path of one of its variables.
+
 ## One-step and multi-step forecasts
+
+Suppose that a VAR($p$) model has been estimated with data up to time $T$, the **forecast origin**. The forecast of $\y_{T+h}$ that minimises the mean squared error is its conditional expectation given the data up to $T$. Since $\E(\eps_{T+j} \mid \y_T, \y_{T-1}, \ldots) = \boldsymbol{0}$ for $j \geq 1$, the forecasts are obtained recursively:
+
+$$
+\hat{\y}_T(h) = \cons + \Phib_1\, \hat{\y}_T(h-1) + \Phib_2\, \hat{\y}_T(h-2) + \cdots + \Phib_p\, \hat{\y}_T(h-p),
+$$ {#eq-var-forecast}
+
+where $\hat{\y}_T(j) = \y_{T+j}$ for $j \leq 0$ [@lutkepohl2005, ch. 2--3]. The one-step forecast uses only observed values. The two-step forecast uses the one-step forecast in place of the unknown $\y_{T+1}$, and so on. This is the same procedure as for the univariate AR model, except that the forecasts of all $k$ variables are computed together, and each forecast uses the forecasts of the other variables. For a stable VAR, $\hat{\y}_T(h)$ converges to the mean $\bmu$ of @eq-var-mean as $h$ increases.
+
+The code below applies @eq-var-forecast to the VAR(1) model with the data up to November 2025, and compares the result with `predict()`.
+
+```{r}
+#| label: forecast-by-hand
+
+B     <- vars::Bcoef(var1)
+Phi1  <- B[, 1:3]
+c_hat <- B[, 4]
+
+H  <- 12
+fc <- matrix(NA, H, 3, dimnames = list(NULL, colnames(y)))
+prev <- y[nrow(y), ]
+for (h in 1:H) {
+  prev    <- c_hat + Phi1 %*% prev
+  fc[h, ] <- prev
+}
+round(fc[c(1, 2, 3, 12), ], 3)
+
+pred <- predict(var1, n.ahead = H, ci = 0.95)
+all.equal(unname(fc), unname(sapply(pred$fcst, function(x) x[, "fcst"])))
+```
+
+The forecasts for December 2025 reflect the most recent observations. Mining growth was `r f2(y[nrow(y), "Mining"])`% in November 2025, and its negative own coefficient gives a positive forecast of `r f2(fc[1, "Mining"])`% for December. After a few months, all three forecasts settle close to the means of the series, which agrees with the small eigenvalues found in @sec-var.
 
 ## Forecast intervals
 
+The forecast error can be written with the moving average representation in @eq-wold. Since $\y_{T+h}$ depends on $\eps_{T+1}, \ldots, \eps_{T+h}$, which are unknown at time $T$,
+
+$$
+\y_{T+h} - \hat{\y}_T(h) = \sum_{i=0}^{h-1} \Psib_i\, \eps_{T+h-i},
+\qquad
+\Sig_{\y}(h) = \sum_{i=0}^{h-1} \Psib_i\, \Sig\, \Psib_i' ,
+$$ {#eq-forecast-mse}
+
+where $\Sig_{\y}(h)$ is the covariance matrix of the $h$-step forecast error. The one-step forecast error is $\eps_{T+1}$ and its covariance matrix is $\Sig$. As $h$ increases, $\Sig_{\y}(h)$ grows towards $\Gam(0)$, the covariance matrix of the series itself. Let $\sigma_i(h)$ be the square root of diagonal element $i$ of $\Sig_{\y}(h)$. If the errors are normally distributed, a 95% interval for $y_{i,T+h}$ is
+
+$$
+\hat{y}_{i,T}(h) \pm 1.96\, \sigma_i(h) .
+$$ {#eq-forecast-interval}
+
+```{r}
+#| label: forecast-mse
+
+Sigma <- summary(var1)$covres
+Psi   <- diag(3)
+mse   <- matrix(0, 3, 3)
+sd_h  <- matrix(NA, H, 3, dimnames = list(NULL, colnames(y)))
+for (h in 1:H) {
+  mse <- mse + Psi %*% Sigma %*% t(Psi)
+  sd_h[h, ] <- sqrt(diag(mse))
+  Psi <- Phi1 %*% Psi
+}
+
+# half-widths of the 95% intervals, by hand and from predict()
+round(1.96 * sd_h[c(1, 2, 12), ], 3)
+round(sapply(pred$fcst, function(x) x[c(1, 2, 12), "CI"]), 3)
+```
+
+The two calculations agree. @fig-forecast shows the forecasts and intervals together with the last two years of data.
+
+```{r}
+#| label: fig-forecast
+#| fig-cap: "Forecasts of the IPI growth rates for December 2025 to November 2026 from the VAR(1) model, with 95% intervals that assume normal errors. The last 24 months of data are shown."
+#| fig-height: 5.5
+
+fc_df <- bind_rows(lapply(names(pred$fcst), function(v) {
+  data.frame(Series = v, Month = yearmonth(max(months)) + 1:H, pred$fcst[[v]][, 1:3])
+}))
+obs_df <- as_tibble(y) |>
+  mutate(Month = months) |>
+  pivot_longer(-Month, names_to = "Series", values_to = "fcst") |>
+  filter(Month > max(months) - 24)
+
+ggplot() +
+  geom_ribbon(data = fc_df, aes(as.Date(Month), ymin = lower, ymax = upper),
+              fill = orange, alpha = 0.2) +
+  geom_line(data = obs_df, aes(as.Date(Month), fcst), colour = blue, linewidth = 0.6) +
+  geom_line(data = fc_df, aes(as.Date(Month), fcst), colour = orange, linewidth = 0.8) +
+  facet_wrap(~ factor(Series, levels = colnames(y)), ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "Growth (%)")
+```
+
+The intervals in @eq-forecast-interval have two limitations. Firstly, they treat the estimated coefficients as if they were the true values. When the sample is small, the error in the coefficients adds to the forecast uncertainty, and @lutkepohl2005 [ch. 3] gives an approximate correction for it. Secondly, they assume normal errors, which was rejected for the IPI residuals in @sec-estimation.
+
+The **bootstrap** addresses both limitations. New samples are generated from the estimated model by resampling the residual vectors, the VAR is estimated again on each sample, and future paths are simulated with the re-estimated coefficients and resampled residuals. The interval is formed from the percentiles of the simulated values. Since the residual vectors are resampled as whole rows, the correlation between the errors of different equations is kept. @fresoli2015 showed that bootstrap forecast densities of this type perform well when the errors are not Gaussian, and @fresoli2022 found that including parameter uncertainty is the most important part of the procedure.
+
+```{r}
+#| label: tbl-boot
+#| tbl-cap: "Width of 95% forecast intervals from the normal approximation and from the bootstrap with 1,000 replications"
+
+boot_forecast <- function(fit, H, R = 1000) {
+  B <- vars::Bcoef(fit); c_hat <- B[, 4]; Phi <- B[, 1:3]
+  U <- resid(fit); U <- sweep(U, 2, colMeans(U))
+  data <- fit$y; n <- nrow(data)
+  out <- array(NA, c(R, H, 3))
+  for (r in 1:R) {
+    # 1. a new sample from the estimated model
+    yb <- data
+    e  <- U[sample(nrow(U), n, replace = TRUE), ]
+    for (t in 2:n) yb[t, ] <- c_hat + Phi %*% yb[t - 1, ] + e[t, ]
+    # 2. re-estimate the VAR(1)
+    Bb <- vars::Bcoef(vars::VAR(yb, p = 1, type = "const"))
+    # 3. simulate a future path from the actual last observation
+    prev <- data[n, ]
+    for (h in 1:H) {
+      prev <- Bb[, 4] + Bb[, 1:3] %*% prev + U[sample(nrow(U), 1), ]
+      out[r, h, ] <- prev
+    }
+  }
+  out
+}
+
+set.seed(2025)
+sims <- boot_forecast(var1, H = 12)
+
+width_boot <- apply(sims, c(2, 3), function(x) diff(quantile(x, c(0.025, 0.975))))
+width_norm <- 2 * 1.96 * sd_h
+hs <- c(1, 3, 12)
+
+data.frame(h = hs,
+           f2(width_norm[hs, ]), f2(width_boot[hs, ])) |>
+  knitr::kable(col.names = c("h", paste(colnames(y), "(normal)"),
+                             paste(colnames(y), "(bootstrap)")),
+               align = "rrrrrrr", row.names = FALSE)
+```
+
+As shown in @tbl-boot, the bootstrap intervals for mining are wider than the normal intervals, which reflects the large outliers in its residuals. For manufacturing and electricity, the bootstrap intervals are slightly narrower. Hence, the normal approximation is reasonable for these two series, but it understates the uncertainty for mining. It should also be noted that the intervals are computed for each variable separately. A region that covers all three variables at once with 95% probability must be wider, for example by using a Bonferroni adjustment, as studied by @fresoli2022.
+
+A forecast interval or a full forecast distribution can be evaluated with a **proper scoring rule**, which rewards forecasts that are both accurate and honest about their uncertainty [@gneiting2007]. The interval score and the continuous ranked probability score are common examples.
+
 ## Accuracy measures and hold-out evaluation
+
+The forecasting ability of a model should be assessed on data that were not used to estimate it. The data are divided into a **training set**, used for estimation and model selection, and a **test set**, used only for evaluation [@hyndman2021, ch. 5]. In this section, the training set is January 2021 to November 2024 and the test set is the last 12 months, December 2024 to November 2025.
+
+Let $e_{t} = y_{t} - \hat{y}_{t}$ be the forecast errors of one series over the $N$ test observations. The common measures are
+
+$$
+\text{RMSE} = \sqrt{\frac{1}{N}\sum e_t^2}, \qquad
+\text{MAE} = \frac{1}{N}\sum |e_t|, \qquad
+\text{MASE} = \frac{\text{MAE}}{\frac{1}{T_1 - 1}\sum_{t=2}^{T_1} |y_t - y_{t-1}|},
+$$ {#eq-accuracy}
+
+where $T_1$ is the size of the training set. The RMSE and MAE are in the units of the series. Percentage errors such as the MAPE are not suitable here, because growth rates are often close to zero, and dividing by them gives very large or undefined values. For this reason, @hyndman2006 proposed the **mean absolute scaled error (MASE)**, which divides the MAE by the in-sample MAE of the naive forecast. A MASE below one means that the forecasts are better, on average, than the one-step naive forecasts within the training set.
+
+There are two ways of producing the test forecasts. With a **fixed origin**, the model is estimated once and forecasts are made for $h = 1, \ldots, 12$. With a **rolling origin**, the model is estimated again each month with all data available up to that month, and a one-step forecast is made. The rolling origin gives more forecasts at each horizon and mimics the way forecasts are produced in practice. It is also known as time series cross-validation. @cerqueira2020 compared such methods for estimating forecast performance, and @hewamalage2023 described common errors in forecast evaluation, such as allowing information from the test set to enter the training of the model.
+
+To decide whether one model is significantly more accurate than another, the **Diebold-Mariano test** compares the loss differential $d_t = e_{1t}^2 - e_{2t}^2$ of the two models [@diebold1995]. Under the null hypothesis of equal accuracy, $\E(d_t) = 0$. The test allows the forecast errors to be non-normal and correlated, but it has little power when the test set is short.
 
 ## Comparison with univariate ARIMA
 
+The VAR is now compared with three alternatives by one-step forecasts with a rolling origin over the 12 test months:
+
+-   the subset VAR(1) of @sec-estimation, re-selected at each origin;
+-   a separate ARIMA model for each series, selected automatically at each origin by the algorithm of @hyndman2008 as implemented in the `fable` package [@pkg-fable], with no differencing since the growth rates are stationary;
+-   the mean of the training data, which is the simplest benchmark for a stationary series.
+
+```{r}
+#| label: rolling
+
+n_test  <- 12
+origins <- (nrow(y) - n_test):(nrow(y) - 1)       # last observation used at each origin
+actual  <- y[origins + 1, ]
+
+subset_var <- function(fit, crit = 1.96) {          # from Chapter 5
+  k <- ncol(fit$y)
+  R <- matrix(1, k, ncol(fit$datamat) - k)
+  regressors <- colnames(fit$datamat)[-(1:k)]
+  repeat {
+    f <- vars::restrict(fit, method = "manual", resmat = R)
+    t_values <- lapply(f$varresult, function(e) {
+      s <- coef(summary(e))
+      s <- s[rownames(s) != "const", , drop = FALSE]
+      setNames(s[, "t value"], rownames(s))
+    })
+    smallest <- sapply(t_values, function(t) if (length(t)) min(abs(t)) else Inf)
+    if (min(smallest) >= crit) return(f)
+    i  <- which.min(smallest)
+    R[i, regressors == names(which.min(abs(t_values[[i]])))] <- 0
+  }
+}
+
+one_step <- function(fit) sapply(predict(fit, n.ahead = 1)$fcst, function(x) x[1, "fcst"])
+
+fc_var  <- t(sapply(origins, function(e) one_step(vars::VAR(y[1:e, ], p = 1, type = "const"))))
+fc_sub  <- t(sapply(origins, function(e) one_step(subset_var(vars::VAR(y[1:e, ], p = 1, type = "const")))))
+fc_mean <- t(sapply(origins, function(e) colMeans(y[1:e, ])))
+
+long <- as_tibble(y) |>
+  mutate(Month = months) |>
+  pivot_longer(-Month, names_to = "Series", values_to = "g") |>
+  as_tsibble(index = Month, key = Series)
+
+fc_arima <- t(sapply(origins, function(e) {
+  f <- long |>
+    filter(Month <= months[e]) |>
+    model(ARIMA(g ~ pdq(d = 0) + PDQ(0, 0, 0))) |>
+    forecast(h = 1)
+  setNames(f$.mean, f$Series)[colnames(y)]
+}))
+```
+
+```{r}
+#| label: tbl-accuracy
+#| tbl-cap: "Accuracy of one-step forecasts with a rolling origin, December 2024 to November 2025. The smallest value for each series and measure is in bold."
+
+train   <- y[1:(nrow(y) - n_test), ]
+scale_n <- colMeans(abs(diff(train)))
+
+accuracy_of <- function(fc) {
+  e <- actual - fc
+  rbind(RMSE = sqrt(colMeans(e^2)), MAE = colMeans(abs(e)), MASE = colMeans(abs(e)) / scale_n)
+}
+
+models <- list(`VAR(1)` = fc_var, `Subset VAR(1)` = fc_sub, ARIMA = fc_arima, Mean = fc_mean)
+acc <- bind_rows(lapply(names(models), function(m) {
+  a <- accuracy_of(models[[m]])
+  data.frame(Model = m, Measure = rownames(a), a, check.names = FALSE)
+}))
+
+acc_tab <- acc |>
+  group_by(Measure) |>
+  mutate(across(all_of(colnames(y)), function(v) {
+    out <- sprintf("%.2f", v)
+    out[which.min(v)] <- paste0("**", out[which.min(v)], "**")
+    out
+  })) |>
+  ungroup() |>
+  arrange(factor(Measure, levels = c("RMSE", "MAE", "MASE")))
+
+knitr::kable(acc_tab, align = "llrrr")
+
+dm <- sapply(colnames(y), function(v)
+  unname(forecast::dm.test(actual[, v] - fc_var[, v], actual[, v] - fc_arima[, v], h = 1, power = 2)$p.value))
+```
+
+The results in @tbl-accuracy do not favour the VAR. For manufacturing and electricity, the ARIMA models and even the sample mean give smaller errors than the full VAR(1). The subset VAR is better than the full VAR for manufacturing and electricity, which shows the benefit of removing unnecessary coefficients. For electricity, it is as accurate as the sample mean. This is because its electricity equation contains only a constant, hence its forecast is essentially the mean. For manufacturing, however, it remains less accurate than the ARIMA model. For mining, all models have large errors because of the large swings in 2025, and the MASE is above one for every model. Nevertheless, the Diebold-Mariano tests comparing the VAR with ARIMA give $p$-values of `r f2(dm["Mining"])`, `r f2(dm["Manufacturing"])` and `r f2(dm["Electricity"])` for mining, manufacturing and electricity. Hence, none of the differences is significant at the 5% level with only 12 test observations.
+
+```{r}
+#| label: fig-holdout
+#| fig-cap: "Actual growth of manufacturing and one-step forecasts from the VAR(1) and ARIMA models, December 2024 to November 2025."
+#| fig-height: 3.4
+
+data.frame(Month = months[origins + 1],
+           Actual = actual[, "Manufacturing"],
+           `VAR(1)` = fc_var[, "Manufacturing"],
+           ARIMA = fc_arima[, "Manufacturing"], check.names = FALSE) |>
+  pivot_longer(-Month, names_to = "Series") |>
+  mutate(Series = factor(Series, levels = c("Actual", "VAR(1)", "ARIMA"))) |>
+  ggplot(aes(as.Date(Month), value, colour = Series)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = c(Actual = "grey30", `VAR(1)` = blue, ARIMA = orange)) +
+  labs(x = NULL, y = "Growth (%)", colour = NULL) +
+  theme(legend.position = "top")
+```
+
+This result is an important lesson. In @sec-interpreting, past electricity growth was a significant predictor of manufacturing growth within the sample. However, a significant coefficient within the sample does not guarantee better forecasts out of the sample. This may be due to three reasons. Firstly, each equation of the VAR estimates four coefficients from fewer than 50 observations, and the estimation error offsets part of the information gained from the other series. Secondly, the relationship may have weakened in the test period, as the stability tests in @sec-estimation suggested for some equations. Thirdly, 12 forecasts are too few to separate the models reliably, hence the ranking may change with another test period.
+
+These findings agree with the wider forecasting literature, in which simple methods are often difficult to beat and the best method depends on the data [@petropoulos2022]. The gain from a multivariate model is largest when the cross-variable information is strong relative to the number of parameters. For this reason, more parsimonious multivariate models have also been studied. For example, @athanasopoulos2008 found that VARMA models, discussed in @sec-varma, forecast macroeconomic variables more accurately than VAR models.
+
 ## Conditional forecasts and scenarios
+
+The forecasts so far are **unconditional**, since they use only the data up to time $T$. In practice, a forecaster may want to know how the forecasts change if one variable follows an assumed path. For example, a planner may ask what the VAR implies for manufacturing if electricity generation does not grow in the next three months. Such a forecast is called a **conditional forecast**, and a set of assumed paths is called a **scenario**.
+
+Under normal errors, a conditional forecast can be computed from the joint distribution of the forecast errors. Stack the forecasts for $h = 1, \ldots, H$ into one vector $\hat{\boldsymbol{f}}$ of length $kH$, and let $\boldsymbol{V}$ be the covariance matrix of the stacked forecast errors, obtained from @eq-forecast-mse together with the covariances between horizons. Divide the stacked vector into the conditioning part $c$, whose future values are fixed at the path $\boldsymbol{a}$, and the remaining part. Then
+
+$$
+\E(\boldsymbol{f} \mid \boldsymbol{f}_c = \boldsymbol{a}) = \hat{\boldsymbol{f}} + \boldsymbol{V}_{\cdot c}\, \boldsymbol{V}_{cc}^{-1} (\boldsymbol{a} - \hat{\boldsymbol{f}}_c),
+\qquad
+\Var(\boldsymbol{f} \mid \boldsymbol{f}_c = \boldsymbol{a}) = \boldsymbol{V} - \boldsymbol{V}_{\cdot c}\, \boldsymbol{V}_{cc}^{-1} \boldsymbol{V}_{c \cdot} ,
+$$ {#eq-conditional}
+
+which is the usual formula for the conditional mean and variance of a multivariate normal distribution. @waggoner1999 developed this approach for VAR models, including the uncertainty in the coefficients. @banbura2015 showed how conditional forecasts can be computed efficiently for large VAR models with the Kalman filter.
+
+```{r}
+#| label: tbl-conditional
+#| tbl-cap: "Unconditional forecasts and forecasts conditional on zero electricity growth from December 2025 to February 2026, with forecast standard deviations in parentheses"
+
+H <- 3; k <- 3
+Psi_list <- list(diag(k))
+for (i in 2:H) Psi_list[[i]] <- Phi1 %*% Psi_list[[i - 1]]
+
+# stacked forecast errors: e(h) = sum over j <= h of Psi_{h-j} eps_{T+j}
+M <- matrix(0, k * H, k * H)
+for (h in 1:H) for (j in 1:h)
+  M[(h - 1) * k + 1:k, (j - 1) * k + 1:k] <- Psi_list[[h - j + 1]]
+V <- M %*% kronecker(diag(H), Sigma) %*% t(M)
+
+f_hat <- as.vector(t(fc[1:H, ]))                    # stacked unconditional forecasts
+cond  <- which(rep(colnames(y), H) == "Electricity")  # positions of electricity
+a     <- rep(0, H)                                  # assumed path: zero growth
+
+f_cond <- f_hat + V[, cond] %*% solve(V[cond, cond], a - f_hat[cond])
+V_cond <- V - V[, cond] %*% solve(V[cond, cond], V[cond, ])
+
+show <- function(m, s) paste0(f2(m), " (", f2(sqrt(pmax(s, 0))), ")")
+tab <- data.frame(
+  Month = format(yearmonth(max(months)) + 1:H),
+  ManU = show(f_hat[seq(2, k * H, k)],  diag(V)[seq(2, k * H, k)]),
+  ManC = show(f_cond[seq(2, k * H, k)], diag(V_cond)[seq(2, k * H, k)]),
+  MinU = show(f_hat[seq(1, k * H, k)],  diag(V)[seq(1, k * H, k)]),
+  MinC = show(f_cond[seq(1, k * H, k)], diag(V_cond)[seq(1, k * H, k)])
+)
+knitr::kable(tab, align = "lrrrr", row.names = FALSE,
+             col.names = c("Month", "Manufacturing, unconditional", "Manufacturing, conditional",
+                           "Mining, unconditional", "Mining, conditional"))
+```
+
+As shown in @tbl-conditional, the assumption of zero electricity growth lowers the forecast of manufacturing growth for December 2025 from `r f2(f_hat[2])`% to `r f2(f_cond[2])`%. This is because the residuals of the two equations are positively correlated, and because electricity growth affects manufacturing in the following month. The standard deviations of the conditional forecasts are smaller, since part of the future uncertainty has been removed by fixing the path of electricity.
+
+The interpretation of a conditional forecast requires care. @eq-conditional finds the most likely combination of reduced-form shocks that produces the assumed path, without asking why electricity would follow that path. A fall in electricity generation caused by lower industrial demand has a different meaning from a fall caused by a power supply problem. @antolin2021 proposed **structural scenario analysis**, in which the researcher also states which structural shocks are allowed to produce the path. This requires the identification methods of @sec-svar.
 
 ## Summary
 
+-   VAR forecasts are computed recursively from @eq-var-forecast. Each forecast uses the forecasts of all the variables, and the forecasts converge to the mean of a stable process.
+-   The covariance matrix of the $h$-step forecast error is $\sum_{i=0}^{h-1} \Psib_i \Sig \Psib_i'$. Intervals based on it assume normal errors and known coefficients.
+-   Bootstrap intervals account for non-normal errors and for the uncertainty in the coefficients.
+-   Forecasts should be evaluated on a test set. For growth rates, the RMSE, MAE and MASE are preferred to percentage errors.
+-   For the IPI data, the VAR did not forecast better than univariate ARIMA models or the sample mean. A significant relationship within the sample does not guarantee better forecasts.
+-   Conditional forecasts show the effect of an assumed future path of one variable, but their interpretation depends on the shocks that are assumed to produce the path.
+
 ## Exercises
+
+1.  For the VAR(1) model in Exercise 1 of @sec-var, compute $\hat{\y}_T(1)$ and $\hat{\y}_T(2)$ when $\y_T = (3, 5)'$. Compute $\Sig_{\y}(1)$ and $\Sig_{\y}(2)$ when $\Sig = \I_2$.
+
+2.  The forecasts in this chapter are for growth rates. Using the seasonally adjusted manufacturing index for November 2025 and the forecasts in @fig-forecast, compute the forecast of the index level for each month up to November 2026. (Hint: $I_{T+h} = I_T \exp\{\sum_{j=1}^{h} \hat{g}_{T+j}/100\}$.)
+
+3.  Repeat @tbl-accuracy with a fixed origin at November 2024 and forecasts for $h = 1, \ldots, 12$. Compare the results with the rolling-origin results.
+
+4.  Add the VAR(2) model and the two-variable VAR(1) model for manufacturing and electricity to @tbl-accuracy. Does either of them forecast better than the ARIMA models?
+
+5.  Explain why the MAPE is not a suitable measure for the IPI growth rates. Give an example of a month in the test set in which the MAPE would be very large.
+
+6.  Compute conditional forecasts of manufacturing and mining under the scenario that electricity grows by 1% in each of the next three months. Compare them with @tbl-conditional.
+
+7.  Modify `boot_forecast()` so that it keeps the coefficients fixed at their estimates. Compare the interval widths with those in @tbl-boot and explain the difference.
 
 ## Sources and further reading {.unnumbered}
 
 | Section | Textbooks | Articles, software and data |
 |:----------|:----------------|:----------------------|
-| One-step and multi-step forecasts | @lutkepohl2005 [ch. 2--3]; @hyndman2021 [ch. 12] | @petropoulos2022 |
+| One-step and multi-step forecasts | @lutkepohl2005 [ch. 2--3]; @hyndman2021 [ch. 12] | @stock2001; @petropoulos2022 |
 | Forecast intervals | @lutkepohl2005 [ch. 3]; @hyndman2021 [ch. 5] | @gneiting2007; @fresoli2015; @fresoli2022 |
 | Accuracy measures and hold-out evaluation | @hyndman2021 [ch. 5] | @diebold1995; @hyndman2006; @cerqueira2020; @hewamalage2023 |
-| Comparison with univariate ARIMA | @hyndman2021 [ch. 9]; @box2015 [ch. 5] | @hyndman2008; @athanasopoulos2008; @makridakis2022 |
+| Comparison with univariate ARIMA | @hyndman2021 [ch. 9]; @box2015 [ch. 5] | @hyndman2008; @pkg-fable; @athanasopoulos2008; @makridakis2022 |
 | Conditional forecasts and scenarios | @kilian2017 [ch. 4] | @waggoner1999; @banbura2015; @antolin2021 |
 
 ## References {.unnumbered}

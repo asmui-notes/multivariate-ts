@@ -1,16 +1,273 @@
 # Interpreting a VAR {#sec-interpreting}
 
+{{< include ../_notation.qmd >}}
+
+Set up the R programming environment for Chapter 6.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+
+# monthly growth of the IPI by section, in percent
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month[-1]
+G     <- 100 * diff(log(as.matrix(ipi_wide[, -1])))
+
+# the period used in Part II, and the VAR(1) model chosen in Chapter 5
+y    <- G[year(month) >= 2021, ]
+var1 <- vars::VAR(y, p = 1, type = "const")
+
+f1 <- function(v) formatC(v, format = "f", digits = 1)
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+```
+
+The coefficients of a VAR are difficult to interpret one at a time. A single coefficient describes the effect of one lagged variable in one equation, while the variables affect each other through every equation and every lag at once. For this reason, a VAR is usually summarised by three tools: Granger causality tests, impulse response functions and forecast error variance decompositions [@lutkepohl2005, ch. 2--3; @kilian2017, ch. 4]. This chapter applies them to the VAR(1) model of the IPI growth rates chosen in @sec-estimation.
+
 ## Granger causality
+
+@granger1969 defined causality in terms of prediction. A variable $y_2$ is said to **Granger-cause** $y_1$ if the past values of $y_2$ improve the forecast of $y_1$, in the sense of a smaller mean squared error, when the past values of all the other variables are already used. As discussed in @sec-introduction, the term refers to predictive content and not to cause and effect.
+
+In a VAR($p$), the past of $y_j$ enters the equation for $y_i$ only through the coefficients $\phi_{ij,1}, \ldots, \phi_{ij,p}$, where $\phi_{ij,l}$ is element $(i, j)$ of $\Phib_l$. Hence, the hypothesis that $y_j$ does not Granger-cause $y_i$ is
+
+$$
+H_0: \phi_{ij,1} = \phi_{ij,2} = \cdots = \phi_{ij,p} = 0 .
+$$ {#eq-granger-null}
+
+The hypothesis is tested with a Wald or $F$ test on these $p$ coefficients [@lutkepohl2005, ch. 3; @hamilton1994, ch. 11]. When $k > 2$, the same idea can be applied to groups of variables. The function `vars::causality()` tests whether one variable Granger-causes all the other variables together, so that $H_0$ sets $p(k-1)$ coefficients to zero.
+
+The function also tests **instantaneous causality**, which concerns the current period rather than the past. Its null hypothesis is that the error of the causing variable is uncorrelated with the errors of the other variables, which means that the corresponding off-diagonal elements of $\Sig$ are zero. Since a correlation has no direction, instantaneous causality from $y_j$ to $y_i$ is the same as instantaneous causality from $y_i$ to $y_j$.
+
+```{r}
+#| label: tbl-granger
+#| tbl-cap: "Granger and instantaneous causality tests for the VAR(1) model of the IPI growth rates. Each test examines whether the named variable causes the other two variables together."
+
+gc <- lapply(setNames(colnames(y), colnames(y)), function(v) vars::causality(var1, cause = v))
+
+data.frame(
+  Cause = names(gc),
+  F     = sapply(gc, function(x) f2(x$Granger$statistic)),
+  df    = sapply(gc, function(x) paste(x$Granger$parameter, collapse = ", ")),
+  p     = sapply(gc, function(x) fp(x$Granger$p.value)),
+  Wald  = sapply(gc, function(x) f2(x$Instant$statistic)),
+  p2    = sapply(gc, function(x) fp(x$Instant$p.value))
+) |>
+  knitr::kable(col.names = c("Cause", "F", "df", "p-value",
+                             "Wald (instantaneous)", "p-value"),
+               align = "lrrrrr", row.names = FALSE)
+```
+
+As shown in @tbl-granger, past electricity growth helps to predict the other two series ($p$ = `r fp(gc$Electricity$Granger$p.value)`), whereas the past values of mining and manufacturing do not help to predict the others. The coefficients in @tbl-var1-ipi show that this result comes mainly from the manufacturing equation, which agrees with the two-variable example in @sec-mlr-var. In addition, there is strong instantaneous causality between manufacturing and electricity, which reflects the residual correlation of about 0.6 between them. Mining neither helps to predict the other two series nor has an error that is significantly correlated with theirs.
+
+Several points should be considered when interpreting these tests:
+
+-   **The information set matters.** If a variable that drives both series is omitted from the system, one series may appear to Granger-cause the other only because it reacts to the omitted variable earlier.
+-   **Non-stationary data.** The $F$ test in @eq-granger-null assumes a stable VAR. If the variables have unit roots, the usual distribution may not apply. @toda1995 showed that a valid test can be obtained by fitting a VAR with $d_{\max}$ extra lags, where $d_{\max}$ is the maximum order of integration, and testing only the first $p$ lags. This is discussed in @sec-unitroots.
+-   **Many variables.** In a large VAR, the test can be carried out after the lasso has selected the relevant variables. @hecq2023 proposed an LM test of this type that retains the correct size after variable selection.
+
+@shojaie2022 reviewed these and other developments, including tests for nonlinear relationships.
 
 ## Impulse response functions
 
+Granger causality shows whether one variable helps to predict another, but not the size, sign or timing of the effect. These are given by the **impulse response function (IRF)**, which traces the effect of a shock on the future values of every variable.
+
+The IRF follows from the moving average representation in @eq-wold,
+
+$$
+\y_t = \bmu + \Psib_0\, \eps_t + \Psib_1\, \eps_{t-1} + \Psib_2\, \eps_{t-2} + \cdots ,
+\qquad \Psib_0 = \I_k ,
+$$
+
+where the $\Psib_s$ are computed from the VAR coefficients by @eq-psi-recursion. The element in row $i$ and column $j$ of $\Psib_s$ is
+
+$$
+\psi_{ij,s} = \frac{\partial\, y_{i,t+s}}{\partial\, \varepsilon_{jt}} ,
+$$ {#eq-irf}
+
+which is the effect of a one-unit increase in $\varepsilon_{jt}$ on $y_{i,t+s}$, with all other errors held at zero. Plotted against $s = 0, 1, 2, \ldots$, it gives the response of variable $i$ to a shock in variable $j$. For a stable VAR, the responses return to zero as $s$ increases.
+
+Since the variables in the example are monthly growth rates, it is also useful to add up the responses. The **cumulative response** $\sum_{r=0}^{s} \psi_{ij,r}$ is the effect on the log level of the index, hence it measures the percentage change in the level of the IPI after $s$ months.
+
+```{r}
+#| label: irf-unit
+
+irf_unit <- vars::irf(var1, impulse = "Electricity", n.ahead = 4,
+                      ortho = FALSE, boot = FALSE)
+round(irf_unit$irf$Electricity, 3)
+```
+
+Each row gives the responses $s$ months after a one-unit shock to the electricity equation. The row for $s = 1$ is the third column of $\hat{\Phib}_1$ in @tbl-var1-ipi, since $\Psib_1 = \Phib_1$ for a VAR(1).
+
+These responses have a weakness. The shock to $\varepsilon_{3t}$ alone, with $\varepsilon_{2t}$ held at zero, is not realistic, because the residuals of the manufacturing and electricity equations are strongly correlated. In the data, a shock to one of them is usually accompanied by a shock to the other. This problem is addressed in the next section.
+
+The estimated responses are also uncertain. Confidence intervals are usually obtained by the bootstrap, in which new samples are generated from the estimated model and the resampled residuals, and the VAR and its responses are estimated again for each sample. @kilian1998 showed that the small-sample bias of the LS estimator, noted in @sec-estimation, can make these intervals inaccurate, and proposed a bias-corrected bootstrap that performed better in simulations.
+
+An alternative to computing the responses from the VAR is the method of **local projections** of @jorda2005, which regresses $y_{i,t+s}$ directly on the shock and on lagged variables, separately for each horizon $s$. @plagborg2021 proved that local projections and VARs estimate the same impulse responses in population when the lag structure is unrestricted. Their finite-sample properties differ. In the simulations of @li2024, local projections had lower bias but substantially higher variance than VAR estimators at intermediate and long horizons. @montiel2021 showed that inference based on local projections with additional lags is valid for both stationary and highly persistent data and at long horizons. @montiel2025 summarised this literature for applied researchers.
+
 ## Orthogonalisation and variable ordering
+
+To obtain shocks that are uncorrelated with each other, the covariance matrix is factorised. The **Cholesky decomposition** writes
+
+$$
+\Sig = \boldsymbol{P}\, \boldsymbol{P}' ,
+$$ {#eq-cholesky}
+
+where $\boldsymbol{P}$ is a lower triangular matrix with positive diagonal elements. The transformed errors $\boldsymbol{u}_t = \boldsymbol{P}^{-1} \eps_t$ satisfy $\Cov(\boldsymbol{u}_t) = \boldsymbol{P}^{-1} \Sig \boldsymbol{P}'^{-1} = \I_k$, hence they are uncorrelated and have unit variance. Substituting $\eps_t = \boldsymbol{P} \boldsymbol{u}_t$ into the moving average representation gives
+
+$$
+\y_t = \bmu + \sum_{s=0}^{\infty} \boldsymbol{\Theta}_s\, \boldsymbol{u}_{t-s},
+\qquad \boldsymbol{\Theta}_s = \Psib_s\, \boldsymbol{P} .
+$$ {#eq-oirf}
+
+The elements of $\boldsymbol{\Theta}_s$ are the **orthogonalised impulse responses**. A shock is now one standard deviation of $u_{jt}$.
+
+Because $\boldsymbol{P}$ is lower triangular, $\boldsymbol{\Theta}_0 = \boldsymbol{P}$ has zeros above the diagonal. Hence, a shock to the first variable affects all variables in the same month, a shock to the second variable affects all variables except the first, and a shock to the last variable affects only itself in the same month. The order of the variables is therefore an assumption about which variables respond to which within the same period, and different orderings can give different results [@kilian2017, ch. 8; @hamilton1994, ch. 11]. This recursive approach was used by @sims1980. With $k$ variables there are $k!$ possible orderings, and the choice should be justified by knowledge of the subject.
+
+For the IPI example, the ordering Mining, Manufacturing, Electricity is used. Mining output depends mainly on oil and gas production and on external demand, hence it is assumed not to respond to the other two sections within the same month. Electricity generation is placed last, because it responds within the month to the demand from industry.
+
+```{r}
+#| label: fig-oirf
+#| fig-cap: "Orthogonalised impulse responses of the VAR(1) model with the ordering Mining, Manufacturing, Electricity. Each column is a shock of one standard deviation and each row is a responding variable. The bands are 95% bootstrap intervals from 500 replications."
+#| fig-height: 6
+
+set.seed(572)
+oirf <- vars::irf(var1, n.ahead = 8, ortho = TRUE, boot = TRUE, runs = 500, ci = 0.95)
+
+irf_df <- bind_rows(lapply(names(oirf$irf), function(shock) {
+  data.frame(shock = shock, s = 0:8,
+             as.data.frame(oirf$irf[[shock]]) |> rename_with(~ paste0("est.", .x)),
+             as.data.frame(oirf$Lower[[shock]]) |> rename_with(~ paste0("lo.", .x)),
+             as.data.frame(oirf$Upper[[shock]]) |> rename_with(~ paste0("hi.", .x)))
+})) |>
+  pivot_longer(-c(shock, s), names_to = c(".value", "response"), names_sep = "\\.") |>
+  mutate(shock    = factor(paste("Shock:", shock), levels = paste("Shock:", colnames(y))),
+         response = factor(response, levels = colnames(y)))
+
+ggplot(irf_df, aes(s, est)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_ribbon(aes(ymin = lo, ymax = hi), fill = blue, alpha = 0.18) +
+  geom_line(colour = blue, linewidth = 0.8) +
+  facet_grid(response ~ shock, scales = "free_y") +
+  scale_x_continuous(breaks = seq(0, 8, 2)) +
+  labs(x = "Months after the shock", y = "Response (percentage points)")
+```
+
+It can be observed from @fig-oirf that most responses die out within three to four months, which agrees with the small eigenvalues found in @sec-var. A shock to manufacturing raises electricity growth in the same month, while a shock to electricity raises the growth of manufacturing and mining in the following month. The oscillation in the responses to an electricity shock comes from the complex eigenvalues. Many of the bands include zero, which is expected with only `r nrow(y)` observations.
+
+The effect of the ordering is shown by moving electricity to the first position, so that manufacturing comes last.
+
+```{r}
+#| label: tbl-ordering
+#| tbl-cap: "Response of manufacturing growth to a one standard deviation shock to electricity under two orderings"
+
+var1_b <- vars::VAR(y[, c("Electricity", "Mining", "Manufacturing")], p = 1, type = "const")
+
+resp_a <- vars::irf(var1,   impulse = "Electricity", response = "Manufacturing",
+                    n.ahead = 3, boot = FALSE)$irf$Electricity[, 1]
+resp_b <- vars::irf(var1_b, impulse = "Electricity", response = "Manufacturing",
+                    n.ahead = 3, boot = FALSE)$irf$Electricity[, 1]
+
+# generalised impulse response, which does not depend on the ordering
+Sigma <- summary(var1)$covres
+Phi1  <- vars::Bcoef(var1)[, 1:3]
+girf  <- sapply(0:3, function(s) {
+  Psi_s <- diag(3)
+  for (r in seq_len(s)) Psi_s <- Phi1 %*% Psi_s     # Psi_s = Phi_1^s for a VAR(1)
+  (Psi_s %*% Sigma[, "Electricity"] / sqrt(Sigma["Electricity", "Electricity"]))[2]
+})
+
+data.frame(Month = 0:3,
+           a = f3(resp_a), b = f3(resp_b), g = f3(girf)) |>
+  knitr::kable(col.names = c("Months after shock",
+                             "Mining, Manufacturing, Electricity",
+                             "Electricity, Mining, Manufacturing",
+                             "Generalised response"),
+               align = "rrrr", row.names = FALSE)
+```
+
+With electricity placed last, a shock to electricity has no effect on manufacturing in the same month, by construction. With electricity placed first, the same shock raises manufacturing growth by `r f3(resp_b[1])` percentage points immediately. Hence, the contemporaneous correlation between the two residuals is attributed to whichever variable is placed first. The responses after one month are also different.
+
+The **generalised impulse response** of @koop1996 and @pesaran1998 avoids the choice of ordering. It shocks one error and allows the other errors to change by their expected values given that shock, using the correlations in $\Sig$. For a shock to variable $j$, the responses are $\Psib_s \Sig \boldsymbol{e}_j / \sqrt{\sigma_{jj}}$, where $\boldsymbol{e}_j$ is column $j$ of $\I_k$. As shown in the last column of @tbl-ordering, the result is the same as the Cholesky response when variable $j$ is placed first. It is important to note that the generalised shocks are not uncorrelated, hence they do not identify separate economic shocks. Identification based on economic reasoning is the subject of @sec-svar.
 
 ## Forecast error variance decomposition
 
+The **forecast error variance decomposition (FEVD)** measures how much of the uncertainty in forecasting each variable is due to each orthogonalised shock. From @eq-oirf, the error of the $h$-step forecast is
+
+$$
+\y_{T+h} - \hat{\y}_T(h) = \sum_{s=0}^{h-1} \boldsymbol{\Theta}_s\, \boldsymbol{u}_{T+h-s},
+$$
+
+as shown in @sec-forecasting. Since the elements of $\boldsymbol{u}_t$ are uncorrelated with unit variance, the variance of the forecast error of variable $i$ is the sum of the squared responses $\sum_{s=0}^{h-1} \sum_{m=1}^{k} \theta_{im,s}^2$. The share due to shock $j$ is
+
+$$
+\omega_{ij}(h) = \frac{\sum_{s=0}^{h-1} \theta_{ij,s}^2}{\sum_{s=0}^{h-1} \sum_{m=1}^{k} \theta_{im,s}^2},
+\qquad \sum_{j=1}^{k} \omega_{ij}(h) = 1 ,
+$$ {#eq-fevd}
+
+which is usually reported as a percentage [@lutkepohl2005, ch. 2; @kilian2017, ch. 4].
+
+```{r}
+#| label: tbl-fevd
+#| tbl-cap: "Forecast error variance decomposition of the VAR(1) model with the ordering Mining, Manufacturing, Electricity, in percent"
+
+fe <- vars::fevd(var1, n.ahead = 12)
+
+bind_rows(lapply(names(fe), function(v) {
+  data.frame(Variable = v, Horizon = c(1, 3, 12), 100 * fe[[v]][c(1, 3, 12), ])
+})) |>
+  knitr::kable(digits = 1, row.names = FALSE,
+               col.names = c("Variable", "Horizon h", "Mining shock",
+                             "Manufacturing shock", "Electricity shock"))
+
+fe_b <- vars::fevd(var1_b, n.ahead = 12)
+```
+
+@tbl-fevd shows that most of the forecast error variance of each variable is due to its own shock. For manufacturing, the share of the electricity shock rises from zero at $h = 1$ to `r f1(100 * fe$Manufacturing[12, "Electricity"])`% at $h = 12$. This is consistent with the Granger causality result, since electricity affects manufacturing only through the lagged values in this ordering. On the other hand, `r f1(100 * fe$Electricity[1, "Manufacturing"])`% of the variance of electricity is attributed to the manufacturing shock already at $h = 1$. This share comes from the contemporaneous correlation, which the ordering assigns to manufacturing.
+
+When electricity is placed first, its own share at $h = 12$ rises to `r f1(100 * fe_b$Electricity[12, "Electricity"])`%, and the share of manufacturing falls to `r f1(100 * fe_b$Electricity[12, "Manufacturing"])`%. Hence, like the impulse responses, the decomposition depends strongly on the ordering when the residuals are correlated. The results should therefore be reported together with the ordering and its justification.
+
+@diebold2012 used a decomposition of this type, based on generalised responses so that it does not depend on the ordering, to measure **spillovers** between markets. Their spillover index is the share of the forecast error variance of all variables that is due to shocks from other variables, and its directional versions show which markets transmit and which receive shocks.
+
 ## Summary
 
+-   A variable Granger-causes another if its past improves the forecast. In a VAR, the test sets the corresponding lag coefficients to zero.
+-   Instantaneous causality refers to the correlation between the errors in the same period, and has no direction.
+-   The impulse response $\psi_{ij,s}$ is the effect of a shock to variable $j$ on variable $i$ after $s$ periods. For growth rates, the cumulative response gives the effect on the level.
+-   Orthogonalised responses use the Cholesky decomposition of $\Sig$. They depend on the ordering of the variables, which must be justified.
+-   Generalised responses do not depend on the ordering, but their shocks are correlated.
+-   The FEVD gives the share of the forecast error variance of each variable that is due to each shock, and it also depends on the ordering.
+
 ## Exercises
+
+1.  For the VAR(1) model in Exercise 1 of @sec-var, state which variable Granger-causes the other, and write down $\Psib_1$, $\Psib_2$ and $\Psib_3$.
+
+2.  Let $\Sig = \begin{pmatrix} 4 & 2 \\ 2 & 5 \end{pmatrix}$. Find the Cholesky factor $\boldsymbol{P}$ and verify that $\boldsymbol{P} \boldsymbol{P}' = \Sig$. Find $\boldsymbol{P}$ again after reversing the order of the two variables.
+
+3.  Use `vars::causality()` with `cause = c("Mining", "Electricity")` and explain the hypothesis that is tested.
+
+4.  Compute the cumulative orthogonalised response of the manufacturing level to an electricity shock by using `vars::irf()` with `cumulative = TRUE`. After how many months does the cumulative response settle, and at what value?
+
+5.  Repeat @fig-oirf and @tbl-fevd for the VAR(2) model. Do the conclusions change?
+
+6.  Compute the bias-corrected bootstrap intervals for the responses in @fig-oirf, either by writing the procedure of @kilian1998 or by using a package that implements it. Compare the widths with those in @fig-oirf.
+
+7.  Using the formula $\Psib_s \Sig \boldsymbol{e}_j / \sqrt{\sigma_{jj}}$, compute the generalised FEVD for the IPI model and the total spillover index of @diebold2012 at $h = 12$. Interpret the result.
 
 ## Sources and further reading {.unnumbered}
 

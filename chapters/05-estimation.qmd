@@ -1,18 +1,366 @@
 # Estimation and Model Checking {#sec-estimation}
 
+{{< include ../_notation.qmd >}}
+
+Set up the R programming environment for Chapter 5.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+
+# monthly growth of the IPI by section, in percent
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month[-1]
+G     <- 100 * diff(log(as.matrix(ipi_wide[, -1])))
+
+# the period used in Part II
+y      <- G[year(month) >= 2021, ]
+months <- month[year(month) >= 2021]
+
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+```
+
+@sec-var defined the VAR model and its properties for known coefficients. In practice, the coefficients are unknown and must be estimated from the data, and the lag order $p$ must be chosen. This chapter follows the familiar steps of the Box-Jenkins approach: the model is estimated, its order is selected, unnecessary coefficients may be removed, and the residuals are checked. The last section examines whether the coefficients remain constant over the sample period, which is an important question for data that include 2020.
+
 ## Least squares and maximum likelihood
+
+Suppose that $T$ observations are available, and the first $p$ of them are used as starting values. For each of the remaining $n = T - p$ time points, collect the explanatory variables of the VAR($p$) model in the $(kp+1) \times 1$ vector
+
+$$
+\boldsymbol{z}_t = (1,\; \y_{t-1}',\; \ldots,\; \y_{t-p}')' .
+$$
+
+Then @eq-varp can be written as $\y_t = \boldsymbol{B}\, \boldsymbol{z}_t + \eps_t$, where $\boldsymbol{B} = (\cons, \Phib_1, \ldots, \Phib_p)$ is the $k \times (kp+1)$ matrix of all coefficients. Placing the $n$ observations side by side gives the **multivariate regression**
+
+$$
+\boldsymbol{Y} = \boldsymbol{B}\, \boldsymbol{Z} + \boldsymbol{U},
+$$ {#eq-var-regression}
+
+where $\boldsymbol{Y} = (\y_{p+1}, \ldots, \y_T)$ is $k \times n$, $\boldsymbol{Z} = (\boldsymbol{z}_{p+1}, \ldots, \boldsymbol{z}_T)$ is $(kp+1) \times n$ and $\boldsymbol{U}$ contains the errors. The least squares (LS) estimator is
+
+$$
+\hat{\boldsymbol{B}} = \boldsymbol{Y} \boldsymbol{Z}' (\boldsymbol{Z} \boldsymbol{Z}')^{-1} .
+$$ {#eq-ls}
+
+Row $i$ of @eq-ls is the ordinary least squares (OLS) estimator for equation $i$. Hence, as noted in @sec-mlr-var, the whole system can be estimated one equation at a time. Since every equation has the same explanatory variables, this simple approach is as efficient as estimating the equations jointly by generalised least squares [@lutkepohl2005, ch. 3; @kilian2017, ch. 2].
+
+The covariance matrix of the errors is estimated from the residuals $\hat{\boldsymbol{U}} = \boldsymbol{Y} - \hat{\boldsymbol{B}} \boldsymbol{Z}$ by
+
+$$
+\hat{\Sig} = \frac{1}{n - kp - 1}\, \hat{\boldsymbol{U}} \hat{\boldsymbol{U}}' ,
+\qquad
+\tilde{\Sig} = \frac{1}{n}\, \hat{\boldsymbol{U}} \hat{\boldsymbol{U}}' .
+$$ {#eq-sigma-hat}
+
+The first estimator adjusts for the number of coefficients in each equation, in the same way as the residual variance in a regression. The second is the maximum likelihood (ML) estimator. If the errors are normally distributed and the first $p$ observations are treated as fixed, the ML estimator of $\boldsymbol{B}$ is the same as the LS estimator in @eq-ls, and only the estimator of $\Sig$ differs [@lutkepohl2005, ch. 3]. For a stable VAR, $\hat{\boldsymbol{B}}$ is consistent and approximately normal in large samples, and its standard errors are the usual OLS standard errors of each equation. Nevertheless, the LS estimator is biased in small samples, in the same way as the estimator of a univariate AR coefficient. This bias matters for impulse responses, as discussed in @sec-interpreting.
+
+The code below builds $\boldsymbol{Y}$ and $\boldsymbol{Z}$ for the VAR(1) model of the IPI growth rates and applies @eq-ls and @eq-sigma-hat directly.
+
+```{r}
+#| label: ls-by-hand
+
+p <- 1
+n <- nrow(y) - p
+k <- ncol(y)
+
+Y <- t(y[(p + 1):nrow(y), ])                   # k x n
+Z <- rbind(1, t(y[1:n, ]))                     # (kp + 1) x n
+
+B_hat <- Y %*% t(Z) %*% solve(Z %*% t(Z))
+U_hat <- Y - B_hat %*% Z
+Sigma_hat <- U_hat %*% t(U_hat) / (n - k * p - 1)
+
+dimnames(B_hat) <- list(colnames(y), c("const", paste0(colnames(y), ".l1")))
+round(B_hat, 3)
+
+# the same estimates from the vars package
+var1 <- vars::VAR(y, p = 1, type = "const")
+round(vars::Bcoef(var1), 3)
+
+all.equal(unname(Sigma_hat), unname(summary(var1)$covres))
+```
+
+The estimates agree, and `vars::VAR()` also uses the divisor $n - kp - 1$ for $\hat{\Sig}$. The function places the constant in the last column, which is why the columns appear in a different order.
 
 ## Lag order selection
 
+The lag order $p$ is usually chosen by an information criterion. Each criterion balances the fit of the model, measured by $\log \det \tilde{\Sig}(p)$, against the number of coefficients, $pk^2$. The most common criteria are
+
+$$
+\begin{aligned}
+\text{AIC}(p) &= \log \det \tilde{\Sig}(p) + \frac{2}{n}\, p k^2 , \\
+\text{HQ}(p)  &= \log \det \tilde{\Sig}(p) + \frac{2 \log \log n}{n}\, p k^2 , \\
+\text{SC}(p)  &= \log \det \tilde{\Sig}(p) + \frac{\log n}{n}\, p k^2 ,
+\end{aligned}
+$$ {#eq-criteria}
+
+which are due to @akaike1974, @hannan1979 and @schwarz1978. The Schwarz criterion (SC) is also known as the Bayesian information criterion (BIC). The order chosen is the value of $p$, from $0$ to a maximum $p_{\max}$, that gives the smallest value. It is important to compare all orders over the **same sample**, which starts at observation $p_{\max} + 1$. Otherwise, the models with fewer lags are fitted to more observations and the comparison is not fair.
+
+The three criteria differ only in the penalty. Since $2 < 2 \log \log n < \log n$ for $n > 15$, the SC chooses the smallest order and the AIC chooses the largest. The SC and HQ criteria are consistent, which means that they choose the true order with probability approaching one as $n$ increases. The AIC is not consistent, because it chooses an order that is too large with positive probability [@lutkepohl2005, ch. 4]. Nevertheless, a slightly too large order is usually less harmful than a too small one. @ivanov2005 compared the criteria by the accuracy of the resulting impulse responses. They found that, for monthly VAR models, the AIC tends to give the most accurate impulse responses for realistic sample sizes, whereas for quarterly models the HQ criterion performs best, except in samples smaller than 120, where the SC is better.
+
+```{r}
+#| label: tbl-varselect
+#| tbl-cap: "Information criteria for VAR(p) models of the IPI growth rates, p = 1 to 6, computed over the same sample. The smallest value of each criterion is in bold."
+
+sel <- vars::VARselect(y, lag.max = 6, type = "const")
+crit <- sel$criteria[c("AIC(n)", "HQ(n)", "SC(n)"), ]
+
+tab <- apply(crit, 1, function(r) {
+  out <- sprintf("%.3f", r)
+  out[which.min(r)] <- paste0("**", out[which.min(r)], "**")
+  out
+})
+knitr::kable(data.frame(p = 1:6, tab, check.names = FALSE),
+             col.names = c("p", "AIC", "HQ", "SC"), align = "rrrr")
+```
+
+As shown in @tbl-varselect, the HQ and SC criteria choose $p = 1$, while the AIC chooses $p = 2$. The AIC values for $p = 1$ and $p = 2$ are very close. Given the small sample, $T = `r nrow(y)`$, the VAR(1) model is used as the main model in this part of the book, and the VAR(2) model is kept as an alternative to be checked with the residual tests below.
+
 ## Restricted and subset VAR
+
+Even a VAR(1) model with three variables has 12 coefficients, and @tbl-var1-ipi showed that several of them are small. A model in which some coefficients are set to zero is called a **restricted VAR**, and when the zeros are chosen from the data it is often called a **subset VAR**. Removing unnecessary coefficients reduces the estimation error, and may therefore improve the forecasts.
+
+A simple method is **top-down elimination** [@lutkepohl2005, ch. 5]. In each equation, the explanatory variable with the smallest absolute $t$ value is removed if that value is below a threshold, and the equation is estimated again. The process is repeated until all remaining $t$ values are above the threshold. The function `vars::restrict()` with `method = "ser"` follows this idea, but it stops with an error if all variables are removed from one equation, which happens for the electricity equation in this example. The function below therefore keeps the constant in every equation and uses `vars::restrict()` only to estimate the chosen model.
+
+```{r}
+#| label: subset-var
+
+subset_var <- function(fit, crit = 1.96) {
+  k <- ncol(fit$y)
+  R <- matrix(1, k, ncol(fit$datamat) - k)      # 1 = keep, 0 = set to zero
+  regressors <- colnames(fit$datamat)[-(1:k)]
+  repeat {
+    f <- vars::restrict(fit, method = "manual", resmat = R)
+    t_values <- lapply(f$varresult, function(e) {
+      s <- coef(summary(e))
+      s <- s[rownames(s) != "const", , drop = FALSE]
+      setNames(s[, "t value"], rownames(s))
+    })
+    smallest <- sapply(t_values, function(t) if (length(t)) min(abs(t)) else Inf)
+    if (min(smallest) >= crit) return(f)
+    i  <- which.min(smallest)
+    nm <- names(which.min(abs(t_values[[i]])))
+    R[i, regressors == nm] <- 0
+  }
+}
+
+sub1 <- subset_var(var1)
+sub1$restrictions
+```
+
+The matrix shows which coefficients are kept. In the subset model, mining depends only on its own past, manufacturing depends on its own past and on past electricity growth, and electricity growth depends on none of the past values. Hence, the past is useful for predicting mining and manufacturing, but electricity growth behaves like white noise around its mean.
+
+```{r}
+#| label: subset-ic
+
+info <- function(fit, n_coef) {
+  U  <- resid(fit)
+  n  <- nrow(U)
+  ld <- log(det(crossprod(U) / n))
+  c(Coefficients = n_coef, AIC = ld + 2 * n_coef / n, SC = ld + log(n) * n_coef / n)
+}
+
+round(rbind(`Full VAR(1)`   = info(var1, 12),
+            `Subset VAR(1)` = info(sub1, sum(sub1$restrictions))), 3)
+```
+
+Both criteria prefer the subset model, which uses `r sum(sub1$restrictions)` coefficients instead of 12. Two points should be noted. Firstly, once the equations have different explanatory variables, OLS on each equation is no longer fully efficient, and a feasible generalised least squares estimator may be used instead [@lutkepohl2005, ch. 5]. Secondly, the $t$ values in the final model are computed after a search, hence their usual distribution does not strictly apply. The subset model should therefore be treated as a simplification of the full model, not as proof that the removed coefficients are exactly zero.
+
+For large systems, testing each coefficient is not practical. Regularised estimators such as the lasso set many coefficients to zero automatically. @basu2015 established the theory for the lasso in stable VAR models, and @nicholson2017 proposed penalties that respect the lag structure, so that more distant lags are more likely to be removed. @adamek2023 showed how valid confidence intervals can be obtained after such estimation in high-dimensional time series.
 
 ## Residual diagnostics
 
+If the model is adequate, its residuals should behave like vector white noise. Three properties are usually checked.
+
+**Serial correlation.** The multivariate portmanteau test of @sec-stochastic is applied to the residuals, with $k^2(m - p)$ degrees of freedom [@hosking1980]. The function `vars::serial.test()` reports the statistic with and without the small-sample adjustment of @eq-portmanteau. An alternative is the **Lagrange multiplier (LM) test**, also called the Breusch-Godfrey test, which regresses the residuals on their own lags and on the original explanatory variables. @bruggemann2006 compared these tests and recommended the LM test for checking low-order residual autocorrelation, since the portmanteau test is intended for a large number of lags. @mahdi2012 proposed a portmanteau test based on the determinant of the residual autocorrelation matrices, which had higher power in their simulations.
+
+**Normality.** The univariate Jarque-Bera test examines skewness and kurtosis [@jarque1987]. Its multivariate version first transforms the residuals so that they are uncorrelated, and then combines the tests for each component. Non-normal errors do not affect the consistency of the LS estimator, but they affect forecast intervals that assume normality.
+
+**Conditional heteroscedasticity.** The multivariate ARCH-LM test examines whether the squared residuals are correlated over time. Models for this case are given in @sec-volatility.
+
+```{r}
+#| label: tbl-diagnostics
+#| tbl-cap: "Residual diagnostics for the VAR(1) and VAR(2) models of the IPI growth rates. PT is the portmanteau test with the small-sample adjustment, and LM is the Breusch-Godfrey test."
+
+var2 <- vars::VAR(y, p = 2, type = "const")
+
+diagnose <- function(fit) {
+  tests <- list(
+    `PT, m = 6`  = vars::serial.test(fit, lags.pt = 6,  type = "PT.adjusted")$serial,
+    `PT, m = 12` = vars::serial.test(fit, lags.pt = 12, type = "PT.adjusted")$serial,
+    `LM, h = 1`  = vars::serial.test(fit, lags.bg = 1,  type = "BG")$serial,
+    `LM, h = 4`  = vars::serial.test(fit, lags.bg = 4,  type = "BG")$serial,
+    `Jarque-Bera`  = vars::normality.test(fit)$jb.mul$JB,
+    `ARCH, 3 lags` = vars::arch.test(fit, lags.multi = 3)$arch.mul
+  )
+  data.frame(Test = names(tests),
+             Statistic = sapply(tests, function(x) unname(x$statistic)),
+             df = sapply(tests, function(x) unname(x$parameter["df"])),
+             p = sapply(tests, function(x) unname(x$p.value)))
+}
+
+d1 <- diagnose(var1)
+d2 <- diagnose(var2)
+
+data.frame(d1$Test, sprintf("%.1f", d1$Statistic), d1$df, fp(d1$p),
+           sprintf("%.1f", d2$Statistic), d2$df, fp(d2$p)) |>
+  knitr::kable(col.names = c("Test", "VAR(1) statistic", "df", "p-value",
+                             "VAR(2) statistic", "df", "p-value"),
+               align = "lrrrrrr", row.names = FALSE)
+```
+
+For the VAR(1) model, the portmanteau tests do not reject the null hypothesis of no serial correlation. The LM test gives $p$-values of `r fp(d1$p[3])` at $h = 1$ and `r fp(d1$p[4])` at $h = 4$, which are not significant at the 5% level but are close to 0.05. For the VAR(2) model, these $p$-values are larger. Hence, the second lag removes some of the remaining autocorrelation, which is consistent with the choice of $p = 2$ by the AIC. Neither model shows evidence of ARCH effects.
+
+On the other hand, normality is strongly rejected for both models. @fig-residuals shows the standardised residuals of the VAR(1) model and explains the result.
+
+```{r}
+#| label: fig-residuals
+#| fig-cap: "Standardised residuals of the VAR(1) model for the IPI growth rates. The dashed lines mark plus and minus three standard deviations."
+#| fig-height: 4.8
+
+res <- as_tibble(scale(resid(var1))) |>
+  mutate(Month = months[-1]) |>
+  pivot_longer(-Month, names_to = "Equation", values_to = "Residual") |>
+  mutate(Equation = factor(Equation, levels = colnames(y)))
+
+ggplot(res, aes(as.Date(Month), Residual)) +
+  geom_hline(yintercept = c(-3, 3), linetype = "dashed", colour = "grey40") +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = blue, linewidth = 0.6) +
+  facet_wrap(~ Equation, ncol = 1) +
+  labs(x = NULL, y = "Standardised residual")
+
+large <- res |> filter(abs(Residual) > 3)
+```
+
+Two residuals lie beyond three standard deviations: electricity in `r format(as.Date(large$Month[large$Equation == "Electricity"]), "%B %Y")`, when the Full Movement Control Order restricted most economic sectors, and mining in `r format(as.Date(large$Month[large$Equation == "Mining"]), "%B %Y")`. Such observations produce excess kurtosis, which is the main reason for the rejection. Univariate tests confirm that normality is rejected for the mining and electricity residuals but not for manufacturing. The coefficient estimates remain consistent, but the forecast intervals in @sec-forecasting that assume normality should be interpreted with care, and bootstrap methods may be preferred.
+
 ## Parameter stability
+
+All of the results above assume that the coefficients are the same over the whole sample. If the relationship between the variables changes, a model with constant coefficients describes an average that may not hold in any period, and its forecasts may be poor [@kilian2017, ch. 19; @lutkepohl2005, ch. 4].
+
+Several tests are available, and most of them are applied to one equation at a time.
+
+-   The **CUSUM test** of @brown1975 plots the cumulative sum of standardised residuals. If the coefficients are constant, the path stays within two boundary lines. The OLS-CUSUM version uses the OLS residuals of the full sample.
+-   The **recursive estimates (RE) test** estimates the coefficients on samples that grow one observation at a time, and rejects if the estimates fluctuate more than expected.
+-   The **supremum F (sup F) test** computes the Chow test for a break at every possible date in the middle of the sample, and uses the largest value. The date of the largest value is an estimate of the break date.
+
+These tests are implemented in the `strucchange` package [@zeileis2002], and `vars::stability()` applies them to each equation of a VAR. The example uses the VAR(1) model for the full period from February 2015, which includes 2020.
+
+```{r}
+#| label: stability-full
+
+var_full <- vars::VAR(G, p = 1, type = "const")
+
+cusum <- vars::stability(var_full, type = "OLS-CUSUM")
+re    <- vars::stability(var_full, type = "RE")
+
+# data for the sup F test: each equation regressed on the lagged variables
+sup_f <- function(data, from = 0.15) {
+  lagged <- data.frame(data[-1, ], lag = data[-nrow(data), ])
+  rhs <- paste(paste0("lag.", colnames(data)), collapse = " + ")
+  lapply(setNames(colnames(data), colnames(data)), function(eq)
+    strucchange::Fstats(as.formula(paste(eq, "~", rhs)), data = lagged, from = from))
+}
+
+f_full <- sup_f(G)
+f_post <- sup_f(y)
+
+p_of <- function(x) sapply(x, function(e) strucchange::sctest(e)$p.value)
+date_of <- function(x, m) sapply(x, function(e) format(as.Date(m[-1][e$breakpoint]), "%B %Y"))
+```
+
+```{r}
+#| label: tbl-stability
+#| tbl-cap: "Parameter stability tests for each equation of the VAR(1) model. The break date is the month with the largest F statistic."
+
+data.frame(
+  Equation   = colnames(G),
+  cusum      = fp(p_of(cusum$stability)),
+  re         = fp(p_of(re$stability)),
+  supf       = fp(p_of(f_full)),
+  date       = date_of(f_full, month),
+  supf_post  = fp(p_of(f_post)),
+  date_post  = date_of(f_post, months)
+) |>
+  knitr::kable(col.names = c("Equation", "OLS-CUSUM, 2015-2025", "RE, 2015-2025",
+                             "sup F, 2015-2025", "Break date, 2015-2025",
+                             "sup F, 2021-2025", "Break date, 2021-2025"),
+               align = "lrrrrrr", row.names = FALSE)
+```
+
+@fig-stability-tests shows two of the tests for the manufacturing equation over the full period.
+
+```{r}
+#| label: fig-stability-tests
+#| fig-cap: "Stability tests for the manufacturing equation of the VAR(1) model, February 2015 to November 2025. Top: OLS-CUSUM process. Bottom: sequence of F statistics. The dashed lines are the 5% critical values."
+#| fig-height: 5
+
+e  <- cusum$stability$Manufacturing
+fs <- f_full$Manufacturing
+
+panel_cusum <- data.frame(Month = month[-1], value = as.numeric(e$process)[-1],
+                          bound = strucchange::boundary(e)[1], test = "OLS-CUSUM process")
+panel_f <- data.frame(Month = month[-1][round(as.numeric(time(fs$Fstats)) * fs$nobs)],
+                      value = as.numeric(fs$Fstats),
+                      bound = strucchange::boundary(fs)[1], test = "F statistics")
+panels <- bind_rows(panel_cusum, panel_f) |>
+  mutate(test = factor(test, levels = c("OLS-CUSUM process", "F statistics")))
+
+ggplot(panels, aes(as.Date(Month), value)) +
+  geom_hline(aes(yintercept = bound), linetype = "dashed", colour = "grey40") +
+  geom_hline(data = filter(panels, test == "OLS-CUSUM process"),
+             aes(yintercept = -bound), linetype = "dashed", colour = "grey40") +
+  geom_line(colour = blue, linewidth = 0.7) +
+  facet_wrap(~ test, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = NULL)
+```
+
+The results show that the tests do not always agree. Over the full period, the OLS-CUSUM test does not reject stability for any equation. This is because the large negative residuals of March and April 2020 are followed by large positive residuals in May to July 2020, hence their cumulative sum returns close to zero. In contrast, the RE and sup F tests, which examine the coefficients directly, reject stability for the manufacturing and electricity equations, with break dates in the first half of 2020. The sup F test also rejects stability for mining, but its largest statistic is in `r date_of(f_full, month)["Mining"]`, which is related to the later change in mining discussed below. Hence, a single VAR for 2015 to 2025 is not appropriate for manufacturing and electricity, and the CUSUM test alone would have missed the problem.
+
+For the period from 2021 used in Part II, the sup F test does not reject stability for manufacturing. However, it rejects for electricity, with the largest statistic in `r date_of(f_post, months)["Electricity"]`, and for mining, with the largest statistic in `r date_of(f_post, months)["Mining"]`. The first result may be due to the lockdown months of mid-2021 at the start of the sample, and the second may be due to the larger monthly changes in mining from late 2024, which may reflect a change in variance rather than in the coefficients. Exercise 6 examines the first explanation by adding indicator variables for those months.
+
+Unusual periods can be handled in several ways: the sample can be shortened, as in this book, indicator variables can be added as exogenous regressors (@sec-varma), or the change in variance can be modelled. @lenza2022 studied this choice for the observations of 2020. They found that dropping the extreme observations may be acceptable for estimating the parameters, but it is not appropriate for forecasting, since the model may then underestimate uncertainty.
 
 ## Summary
 
+-   The VAR($p$) model can be written as a multivariate regression $\boldsymbol{Y} = \boldsymbol{B} \boldsymbol{Z} + \boldsymbol{U}$. Its LS estimator is OLS applied to each equation, and it equals the Gaussian ML estimator.
+-   The lag order is chosen by AIC, HQ or SC computed over the same sample. SC and HQ are consistent, while AIC tends to choose a larger order.
+-   A subset VAR removes coefficients with small $t$ values. It uses fewer parameters, but the $t$ values after the search should be interpreted with care.
+-   The residuals are checked for serial correlation, normality and ARCH effects. The LM test is suited to low-order autocorrelation, while the portmanteau test examines many lags.
+-   Stability tests can disagree. Tests on the coefficients detected the 2020 break in the IPI data, whereas the OLS-CUSUM test did not.
+
 ## Exercises
+
+1.  Show that row $i$ of @eq-ls is the OLS estimator of the coefficients in equation $i$.
+
+2.  For $k = 3$ and $n = 58$, compute the penalty terms of AIC, HQ and SC in @eq-criteria for $p = 1$ and $p = 2$. Use the results to explain why the SC chooses a smaller order than the AIC.
+
+3.  Run `vars::VARselect()` for the IPI growth rates with `lag.max = 3` and with `lag.max = 12`. Does the chosen order change? Explain why the maximum order affects the result.
+
+4.  Apply `subset_var()` to the VAR(2) model with thresholds of 1.65 and 1.96. Compare the number of coefficients and the values of AIC and SC.
+
+5.  Compute the univariate Jarque-Bera tests for the residuals of the VAR(1) model by using `vars::normality.test(var1, multivariate.only = FALSE)`. Repeat the test after removing the two observations marked in @fig-residuals, and comment on the result.
+
+6.  Create indicator variables equal to one in June and July 2021 and zero otherwise, and include them through the `exogen` argument of `vars::VAR()`. Repeat the sup F test for the electricity equation with these variables included. Does the conclusion change?
+
+7.  Fit the VAR(1) model to the period from February 2015 to December 2019 only. Compare the coefficients with @tbl-var1-ipi and discuss whether the relationship between the series is the same before and after 2020.
 
 ## Sources and further reading {.unnumbered}
 

@@ -1,18 +1,346 @@
 # The VAR Model {#sec-var}
 
+{{< include ../_notation.qmd >}}
+
+Set up the R programming environment for Chapter 4.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+
+# monthly growth of the IPI by section, in percent
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month <- ipi_wide$Month[-1]
+G     <- 100 * diff(log(as.matrix(ipi_wide[, -1])))
+
+# the period used in Part II
+y <- G[year(month) >= 2021, ]
+```
+
+The vector autoregressive (VAR) model is the main model of this book. It extends the univariate AR model by allowing each variable to depend on the past values of every variable in the system. @sims1980 proposed the model as an alternative to the large simultaneous equation models of that time, and it has since become a standard tool for describing and forecasting several related series [@stock2001; @lutkepohl2013]. This chapter defines the model, writes it in the forms that are used for computation, and states the conditions under which it describes a stationary process. Estimation is left to @sec-estimation.
+
+Throughout Part II, the running example is the vector of monthly growth rates of the three sections of the IPI, introduced in @sec-stochastic, for January 2021 to November 2025. Hence, $k = 3$ and $T = `r nrow(y)`$. The period after 2020 is used because the fall and recovery of that year dominate any model estimated over the full sample, as shown in @sec-stochastic and again in @sec-estimation.
+
+::: {.callout-note}
+## The `vars` package
+
+The examples use the `vars` package [@pkg-vars; @pfaff2008]. The package loads `MASS`, which has its own function `select()`. To avoid hiding `select()` from `dplyr`, the functions are called with the prefix `vars::` instead of loading the package with `library(vars)`.
+:::
+
 ## VAR(1) in equation and matrix form
+
+A VAR model of order one, written VAR(1), for $k$ variables is
+
+$$
+\y_t = \cons + \Phib_1\, \y_{t-1} + \eps_t ,
+$$ {#eq-var1-k}
+
+where $\cons$ is a $k \times 1$ vector of constants, $\Phib_1$ is a $k \times k$ matrix of coefficients and $\eps_t$ is vector white noise with covariance matrix $\Sig$, as defined in @eq-whitenoise. For the three IPI series, @eq-var1-k is a set of three equations:
+
+$$
+\begin{aligned}
+y_{1t} &= c_1 + \phi_{11}\, y_{1,t-1} + \phi_{12}\, y_{2,t-1} + \phi_{13}\, y_{3,t-1} + \varepsilon_{1t}, \\
+y_{2t} &= c_2 + \phi_{21}\, y_{1,t-1} + \phi_{22}\, y_{2,t-1} + \phi_{23}\, y_{3,t-1} + \varepsilon_{2t}, \\
+y_{3t} &= c_3 + \phi_{31}\, y_{1,t-1} + \phi_{32}\, y_{2,t-1} + \phi_{33}\, y_{3,t-1} + \varepsilon_{3t},
+\end{aligned}
+$$ {#eq-var1-three}
+
+where $y_{1t}$, $y_{2t}$ and $y_{3t}$ are the growth rates of mining, manufacturing and electricity. The element $\phi_{ij}$ measures the effect of $y_{j,t-1}$ on $y_{it}$. Hence, the row of $\Phib_1$ refers to the equation, or the current variable, and the column refers to the past variable. This is the same arrangement as in the cross-correlation matrix $\Rho(h)$ of @sec-stochastic.
+
+Three features of @eq-var1-k should be noted. Firstly, every variable has its own equation, and all equations contain the same explanatory variables. Secondly, no current value appears on the right-hand side. The relationship between the variables within the same month is therefore carried by the off-diagonal elements of $\Sig$, as explained in @sec-mlr-var. A model in this form is called a **reduced-form VAR**. Thirdly, the zeros in $\Phib_1$ describe the type of relationship. For example, if $\phi_{12} = 0$ but $\phi_{21} \neq 0$, the past of $y_2$ does not help to predict $y_1$, while the past of $y_1$ helps to predict $y_2$. This is the lead-lag relationship of @eq-leadlag, and the general case with both elements non-zero is the feedback relationship of @eq-feedback.
+
+As an illustration, @tbl-var1-ipi shows the estimated VAR(1) model for the IPI growth rates. The method of estimation is explained in @sec-estimation.
+
+```{r}
+#| label: tbl-var1-ipi
+#| tbl-cap: "Estimated coefficients of the VAR(1) model for the monthly growth rates of the IPI, January 2021 to November 2025. Each row is one equation."
+
+var1 <- vars::VAR(y, p = 1, type = "const")
+B1   <- vars::Bcoef(var1)
+
+knitr::kable(B1, digits = 3,
+             col.names = c("Mining, $t-1$", "Manufacturing, $t-1$",
+                           "Electricity, $t-1$", "Constant"))
+```
+
+It can be observed that the diagonal elements are negative for mining and manufacturing. This indicates that a month of high growth tends to be followed by a month of lower growth, which is common for growth rates of a seasonally adjusted index. Furthermore, the coefficient of past electricity growth is positive in the manufacturing equation and in the mining equation. Whether these coefficients are significantly different from zero is examined in @sec-estimation and @sec-interpreting.
 
 ## VAR($p$) and the companion form
 
+The VAR($p$) model includes $p$ lags of every variable:
+
+$$
+\y_t = \cons + \Phib_1\, \y_{t-1} + \Phib_2\, \y_{t-2} + \cdots + \Phib_p\, \y_{t-p} + \eps_t .
+$$ {#eq-varp}
+
+With the lag operator $L$, where $L \y_t = \y_{t-1}$, @eq-varp can be written compactly as
+
+$$
+\Phib(L)\, \y_t = \cons + \eps_t,
+\qquad
+\Phib(L) = \I_k - \Phib_1 L - \Phib_2 L^2 - \cdots - \Phib_p L^p ,
+$$ {#eq-lagpoly}
+
+which has the same form as the univariate AR($p$) model $\phi(L) y_t = c + \varepsilon_t$, except that each coefficient is now a matrix [@lutkepohl2005, ch. 2; @hamilton1994, ch. 10--11].
+
+Many results are easier to derive for a VAR(1) than for a VAR($p$). Fortunately, every VAR($p$) can be written as a VAR(1) of a larger dimension. Define the $kp \times 1$ vector $\boldsymbol{Y}_t = (\y_t', \y_{t-1}', \ldots, \y_{t-p+1}')'$. Then
+
+$$
+\underbrace{\begin{pmatrix} \y_t \\ \y_{t-1} \\ \vdots \\ \y_{t-p+1} \end{pmatrix}}_{\boldsymbol{Y}_t}
+=
+\underbrace{\begin{pmatrix} \cons \\ \boldsymbol{0} \\ \vdots \\ \boldsymbol{0} \end{pmatrix}}_{\boldsymbol{\nu}}
++
+\underbrace{\begin{pmatrix}
+\Phib_1 & \Phib_2 & \cdots & \Phib_{p-1} & \Phib_p \\
+\I_k    & \boldsymbol{0} & \cdots & \boldsymbol{0} & \boldsymbol{0} \\
+\boldsymbol{0} & \I_k & \cdots & \boldsymbol{0} & \boldsymbol{0} \\
+\vdots  &        & \ddots &        & \vdots \\
+\boldsymbol{0} & \boldsymbol{0} & \cdots & \I_k & \boldsymbol{0}
+\end{pmatrix}}_{\boldsymbol{A}}
+\underbrace{\begin{pmatrix} \y_{t-1} \\ \y_{t-2} \\ \vdots \\ \y_{t-p} \end{pmatrix}}_{\boldsymbol{Y}_{t-1}}
++
+\underbrace{\begin{pmatrix} \eps_t \\ \boldsymbol{0} \\ \vdots \\ \boldsymbol{0} \end{pmatrix}}_{\boldsymbol{E}_t} .
+$$ {#eq-companion}
+
+The $kp \times kp$ matrix $\boldsymbol{A}$ is called the **companion matrix**. The first block row of @eq-companion is @eq-varp itself, while the other block rows are identities such as $\y_{t-1} = \y_{t-1}$. Hence, nothing is lost by the rewriting, and every result for the VAR(1) model can be applied to the VAR($p$) model through $\boldsymbol{A}$.
+
+The function below builds the companion matrix from the estimated coefficient matrices. It is applied to a VAR(2) model for the IPI growth rates, which gives a $6 \times 6$ matrix.
+
+```{r}
+#| label: companion
+
+companion <- function(Phi) {
+  # Phi is a list of the k x k matrices Phi_1, ..., Phi_p
+  k <- nrow(Phi[[1]]); p <- length(Phi)
+  A <- matrix(0, k * p, k * p)
+  A[1:k, ] <- do.call(cbind, Phi)
+  if (p > 1) A[(k + 1):(k * p), 1:(k * (p - 1))] <- diag(k * (p - 1))
+  A
+}
+
+var2 <- vars::VAR(y, p = 2, type = "const")
+B2   <- vars::Bcoef(var2)
+Phi2 <- list(B2[, 1:3], B2[, 4:6])
+
+round(companion(Phi2), 2)
+```
+
+The first three rows contain $\hat{\Phib}_1$ and $\hat{\Phib}_2$, and the identity matrix below them shifts the lagged values down by one period.
+
 ## Stability conditions
+
+Consider the VAR(1) model in @eq-var1-k. Replacing $\y_{t-1}$ repeatedly by its own equation gives
+
+$$
+\y_t = (\I_k + \Phib_1 + \cdots + \Phib_1^{\,j-1})\, \cons + \Phib_1^{\,j}\, \y_{t-j} + \sum_{i=0}^{j-1} \Phib_1^{\,i}\, \eps_{t-i} .
+$$
+
+As $j$ increases, the effect of the distant past $\Phib_1^{\,j} \y_{t-j}$ disappears only if the powers $\Phib_1^{\,j}$ converge to zero. This happens when all eigenvalues of $\Phib_1$ are less than one in absolute value. The process is then called **stable**, and it can be written as the moving average in @eq-wold with $\Psib_i = \Phib_1^{\,i}$ [@lutkepohl2005, ch. 2; @kilian2017, ch. 2].
+
+For a VAR($p$) model, the same condition is applied to the companion matrix. The process is stable if all eigenvalues of $\boldsymbol{A}$ have modulus less than one. Equivalently,
+
+$$
+\det\!\left(\I_k - \Phib_1 z - \Phib_2 z^2 - \cdots - \Phib_p z^p\right) \neq 0
+\quad \text{for } |z| \leq 1 ,
+$$ {#eq-stability}
+
+which states that all roots of the determinant polynomial lie outside the unit circle. The two statements are linked because each root $z$ of @eq-stability is the reciprocal of an eigenvalue $\lambda$ of $\boldsymbol{A}$. For $k = 1$, @eq-stability reduces to the familiar stationarity condition of the AR($p$) model.
+
+A stable VAR is stationary when it has been running from the distant past. On the other hand, if an eigenvalue is equal to one, the process has a **unit root** and is not stationary, and if an eigenvalue is greater than one, the process is **explosive**. @fig-stability shows the three cases for a VAR(1) with $k = 2$, using the same errors in each panel. The first matrix is the one in @eq-var1-example, with eigenvalues 0.6 and 0.3.
+
+```{r}
+#| label: fig-stability
+#| fig-cap: "Simulated VAR(1) processes with the same errors. Left: stable, with eigenvalues 0.6 and 0.3. Middle: one unit root, with eigenvalues 1 and 0.25. Right: explosive, with eigenvalues 1.1 and 0.3."
+#| fig-height: 3.4
+
+Phi_cases <- list(
+  Stable      = matrix(c(0.50, 0.20, 0.10, 0.40), 2, 2, byrow = TRUE),
+  `Unit root` = matrix(c(0.50, 0.50, 0.25, 0.75), 2, 2, byrow = TRUE),
+  Explosive   = matrix(c(0.60, 0.50, 0.30, 0.80), 2, 2, byrow = TRUE)
+)
+sapply(Phi_cases, function(P) round(Mod(eigen(P)$values), 2))
+
+set.seed(4)
+n   <- 60
+eps <- matrix(rnorm(2 * n), n, 2)
+
+simulate_var1 <- function(Phi, eps) {
+  out <- matrix(0, nrow(eps), 2)
+  for (t in 2:nrow(eps)) out[t, ] <- Phi %*% out[t - 1, ] + eps[t, ]
+  out
+}
+
+sims <- bind_rows(lapply(names(Phi_cases), function(nm) {
+  s <- simulate_var1(Phi_cases[[nm]], eps)
+  data.frame(case = nm, t = 1:n, y1 = s[, 1], y2 = s[, 2])
+})) |>
+  pivot_longer(c(y1, y2), names_to = "series") |>
+  mutate(case = factor(case, levels = names(Phi_cases)))
+
+ggplot(sims, aes(t, value, colour = series)) +
+  geom_line(linewidth = 0.7) +
+  facet_wrap(~ case, scales = "free_y") +
+  scale_colour_manual(values = c(y1 = blue, y2 = orange)) +
+  labs(x = "Time", y = NULL, colour = NULL) +
+  theme(legend.position = "top")
+```
+
+The stable process fluctuates around zero. The process with a unit root wanders without returning to a fixed level, and its two series move together. This is an early sign of cointegration, which is the subject of @sec-cointegration. The explosive process grows without limit. Explosive behaviour is rarely seen in economic data for long, hence the two cases of practical interest are the stable case and the unit root case.
+
+In R, the function `vars::roots()` returns the moduli of the eigenvalues of $\hat{\boldsymbol{A}}$. It is important to note that, despite its name, the function reports eigenvalues and not the roots $z$ of @eq-stability. Hence, the values must be less than one for a stable model.
+
+```{r}
+#| label: roots
+
+vars::roots(var1)
+vars::roots(var2)
+
+# the same values from the companion matrix
+round(Mod(eigen(companion(Phi2))$values), 3)
+```
+
+For the VAR(1) model, the largest modulus is `r sprintf("%.3f", max(vars::roots(var1)))`, and for the VAR(2) model it is `r sprintf("%.3f", max(vars::roots(var2)))`. Both estimated models are therefore stable. The first two eigenvalues of the VAR(1) model have the same modulus because they are a complex pair, which produces a damped oscillation in the responses to a shock. This pattern is seen again in @sec-interpreting.
 
 ## Moments of a stationary VAR
 
+When the process is stable, its mean can be found by taking expectations of both sides of @eq-varp. Since $\E(\y_t) = \bmu$ for every $t$,
+
+$$
+\bmu = \cons + \Phib_1 \bmu + \cdots + \Phib_p \bmu
+\quad \Longrightarrow \quad
+\bmu = (\I_k - \Phib_1 - \cdots - \Phib_p)^{-1} \cons .
+$$ {#eq-var-mean}
+
+It is important to note that the constant $\cons$ is not the mean of the process. The inverse in @eq-var-mean exists because a stable process has no eigenvalue equal to one.
+
+For the covariances, consider the VAR(1) model in deviations from the mean, $\y_t - \bmu = \Phib_1 (\y_{t-1} - \bmu) + \eps_t$. Since $\eps_t$ is uncorrelated with $\y_{t-1}$,
+
+$$
+\Gam(0) = \Phib_1\, \Gam(0)\, \Phib_1' + \Sig ,
+\qquad
+\operatorname{vec}\Gam(0) = (\I_{k^2} - \Phib_1 \otimes \Phib_1)^{-1} \operatorname{vec}\Sig ,
+$$ {#eq-gamma0-var1}
+
+which is the formula used in @sec-stochastic. Multiplying @eq-varp in deviations from the mean by $(\y_{t-h} - \bmu)'$ and taking expectations gives the **Yule-Walker equations**
+
+$$
+\Gam(h) = \Phib_1\, \Gam(h-1) + \Phib_2\, \Gam(h-2) + \cdots + \Phib_p\, \Gam(h-p),
+\qquad h \geq 1 .
+$$ {#eq-yule-walker}
+
+For a VAR(1), the equations give $\Gam(h) = \Phib_1^{\,h}\, \Gam(0)$. Hence, the autocovariances and cross-covariances of a stable VAR decline towards zero as $h$ increases, in the same way as the autocorrelations of a stationary AR model [@lutkepohl2005, ch. 2; @wei2019, ch. 2]. @eq-yule-walker can also be used in the reverse direction, to estimate the $\Phib_i$ from the sample autocovariances. @whittle1963 gave an efficient recursive method for this purpose.
+
+Finally, the coefficient matrices of the Wold representation in @eq-wold are obtained from the recursion
+
+$$
+\Psib_0 = \I_k, \qquad
+\Psib_i = \sum_{j=1}^{\min(i,\,p)} \Phib_j\, \Psib_{i-j}, \qquad i = 1, 2, \ldots
+$$ {#eq-psi-recursion}
+
+These matrices are used for impulse responses in @sec-interpreting and for forecast error variances in @sec-forecasting.
+
+The code below computes the mean and the covariance matrix implied by the estimated VAR(1) model, and compares them with the sample values.
+
+```{r}
+#| label: var-moments
+
+Phi1  <- B1[, 1:3]
+c_hat <- B1[, 4]
+Sigma <- summary(var1)$covres
+
+# implied mean (equation 4.9) and sample mean
+mu_implied <- setNames(solve(diag(3) - Phi1, c_hat), colnames(y))
+round(rbind(implied = mu_implied, sample = colMeans(y)), 3)
+
+# implied standard deviations from equation 4.10, and sample values
+Gamma0 <- matrix(solve(diag(9) - kronecker(Phi1, Phi1), as.vector(Sigma)), 3, 3)
+round(rbind(implied = sqrt(diag(Gamma0)), sample = apply(y, 2, sd)), 3)
+
+# Psi matrices from equation 4.13: for a VAR(1), Psi_2 = Phi_1 %*% Phi_1
+round(Phi1 %*% Phi1, 3)
+```
+
+The implied means are close to the sample means. This is expected, because least squares with a constant makes the residuals average to zero, hence the fitted model reproduces the means of the data apart from the effect of the first and last observations. The implied standard deviations are also close to the sample values, which suggests that the VAR(1) model reproduces the variability of the data reasonably well.
+
 ## Number of parameters
+
+The VAR model is easy to specify, but it contains many parameters. A VAR($p$) model with a constant has
+
+$$
+\underbrace{k(kp + 1)}_{\text{coefficients}} \; + \; \underbrace{k(k+1)/2}_{\text{elements of } \Sig}
+$$ {#eq-nparams}
+
+parameters. The number of coefficients grows with the square of $k$, hence a small increase in the number of variables leads to a large increase in the number of parameters [@kilian2017, ch. 16; @pena2021, ch. 3].
+
+```{r}
+#| label: tbl-nparams
+#| tbl-cap: "Number of coefficients, k(kp + 1), in a VAR(p) model with a constant"
+
+grid <- expand.grid(p = c(1, 2, 4, 12), k = c(2, 3, 5, 10))
+grid$coef <- with(grid, k * (k * p + 1))
+
+grid |>
+  pivot_wider(names_from = p, values_from = coef, names_prefix = "p = ") |>
+  mutate(k = paste("k =", k)) |>
+  knitr::kable(col.names = c("Variables", "p = 1", "p = 2", "p = 4", "p = 12"),
+               align = "lrrrr")
+```
+
+As shown in @tbl-nparams, a monthly model with $k = 5$ and one year of lags, $p = 12$, has 305 coefficients. Each equation of that model has 61 explanatory variables, which is more than the number of observations in the IPI example. Even for $k = 3$ and $p = 4$, each equation has 13 explanatory variables, and only $T - 13$ degrees of freedom remain.
+
+When there are too many parameters relative to the sample size, the estimates are imprecise and the forecasts become poor. This is the reason why most applied VAR models are small. For example, @stock2001 used three variables, while @hou2023 used a VAR of a few weather variables to forecast reference evapotranspiration in Penang. Several remedies are available for larger systems:
+
+-   choose the lag order with an information criterion and impose zero restrictions on the coefficients (@sec-estimation);
+-   shrink the coefficients towards a simple model with a Bayesian prior (@sec-further);
+-   use regularised estimation, such as the lasso. @basu2015 showed that $\ell_1$-regularised estimates of a sparse VAR are consistent even when the number of parameters is large relative to $T$, provided that the process is stable. @krampe2023 developed inference on impulse responses for such sparse models, while @barigozzi2024 combined common factors with a sparse VAR for the remaining dependence between the series.
 
 ## Summary
 
+-   A VAR($p$) model expresses each of $k$ variables as a linear function of $p$ past values of all the variables, plus vector white noise.
+-   In $\Phib_i$, the row refers to the equation and the column refers to the past variable. Zero elements show the direction of the relationship.
+-   The reduced-form VAR has no current values on the right-hand side. The relationship within the same period is carried by $\Sig$.
+-   Every VAR($p$) can be written as a VAR(1) through the companion matrix $\boldsymbol{A}$.
+-   The model is stable, and hence stationary, when all eigenvalues of $\boldsymbol{A}$ have modulus less than one. The function `vars::roots()` reports these moduli.
+-   The mean is $\bmu = (\I_k - \Phib_1 - \cdots - \Phib_p)^{-1} \cons$, and the autocovariances satisfy the Yule-Walker equations.
+-   The number of coefficients, $k(kp+1)$, grows quickly with $k$ and $p$, which limits the size of a VAR that can be estimated reliably.
+
 ## Exercises
+
+1.  Consider the VAR(1) model
+    $$
+    \y_t = \begin{pmatrix} 1 \\ 2 \end{pmatrix} + \begin{pmatrix} 0.6 & 0.2 \\ 0 & 0.5 \end{pmatrix} \y_{t-1} + \eps_t .
+    $$
+    a.  Write the model as two equations.
+    b.  Is the relationship between $y_1$ and $y_2$ of the lead-lag or the feedback type? Which variable leads?
+    c.  Show that the model is stable.
+    d.  Compute the mean vector $\bmu$.
+
+2.  Write the companion matrix of a VAR(3) model with $k = 2$. State its dimension.
+
+3.  Show that the eigenvalues of $\Phib_1 = \begin{pmatrix} 0.5 & 0.5 \\ 0.25 & 0.75 \end{pmatrix}$ are 1 and 0.25. Find a vector $\boldsymbol{\beta}$ such that $\boldsymbol{\beta}' \y_t$ is stationary for the process in the middle panel of @fig-stability. (Hint: use the left eigenvector for the eigenvalue 0.25.)
+
+4.  For a stable VAR(1) model, derive $\Gam(1) = \Phib_1 \Gam(0)$ and use it to compute $\hat{\Rho}(1)$ implied by the estimated model in @tbl-var1-ipi. Compare the result with the sample cross-correlation matrix at lag 1 in @sec-stochastic.
+
+5.  A researcher wishes to fit a monthly VAR model with $k = 6$ variables and $p = 6$ lags to 10 years of data. Compute the number of coefficients in each equation and in the whole model. Comment on whether the model can be estimated reliably.
+
+6.  Use the recursion in @eq-psi-recursion to compute $\Psib_1$, $\Psib_2$ and $\Psib_3$ for the estimated VAR(2) model. Check that $\Psib_1 = \hat{\Phib}_1$ and explain why.
+
+7.  Fit a VAR(1) model to the growth rates for the full period from February 2015, using `G` instead of `y`. Compare the eigenvalues and the implied standard deviations with those in this chapter, and explain the differences.
 
 ## Sources and further reading {.unnumbered}
 
@@ -24,6 +352,7 @@
 | Moments of a stationary VAR | @lutkepohl2005 [ch. 2]; @wei2019 [ch. 2] | @whittle1963 |
 | Number of parameters | @kilian2017 [ch. 16]; @pena2021 [ch. 3] | @basu2015; @krampe2023; @barigozzi2024 |
 | Applied example for Malaysia | – | @hou2023 |
+| Computation in R | @pfaff2008book [ch. 2] | @pkg-vars; @pfaff2008 |
 
 ## References {.unnumbered}
 

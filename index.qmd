@@ -129,7 +129,7 @@ Covariance and cross-correlation matrices, stationarity, vector white noise and 
 ::: {.chapter}
 
 ::: {.no}
-Chapter 4 · in preparation
+Chapter 4
 :::
 
 ::: {.name}
@@ -145,7 +145,7 @@ Equation and matrix form, companion form, stability and the number of parameters
 ::: {.chapter}
 
 ::: {.no}
-Chapter 5 · in preparation
+Chapter 5
 :::
 
 ::: {.name}
@@ -161,7 +161,7 @@ Least squares, lag order selection, restricted models and residual diagnostics.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 6 · in preparation
+Chapter 6
 :::
 
 ::: {.name}
@@ -177,7 +177,7 @@ Granger causality, impulse responses and forecast error variance decomposition.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 7 · in preparation
+Chapter 7
 :::
 
 ::: {.name}
@@ -344,15 +344,16 @@ A complete analysis from the research question to the report.
 
 ## Required R packages {.unnumbered .unlisted}
 
-All of the packages below are available on CRAN. Chapters 1 to 3 need only the first three.
+All of the packages below are available on CRAN. The first three are needed by every chapter, and the others by the chapters listed.
 
 | Package | Used in | Purpose |
 |:-----------|:-------------------|:-------------------------------------------|
 | `fpp3` | All chapters | Loads `tsibble`, `feasts`, `fable`, `dplyr`, `tidyr`, `ggplot2` and `lubridate` for data handling, plots and univariate models |
 | `knitr` | All chapters | Tables, and running the R code in the `.qmd` files |
 | `rmarkdown` | All chapters | Rendering the `.qmd` files with Quarto |
-| `vars` | Chapters 4–7, 10, 12 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
+| `vars` | Chapters 1, 4–7, 10, 12 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
 | `strucchange` | Chapter 5 | Parameter stability tests |
+| `forecast` | Chapter 7 | Diebold-Mariano test for comparing forecasts |
 | `tseries` | Chapter 8 | ADF, Phillips-Perron and KPSS tests |
 | `urca` | Chapters 8–10 | Unit root tests and the Johansen procedure |
 | `bootUR` | Chapter 8 | Bootstrap unit root tests |
@@ -364,13 +365,13 @@ All of the packages below are available on CRAN. Chapters 1 to 3 need only the f
 | `BVAR` | Chapter 14 | Bayesian VAR |
 | `KFAS` | Chapter 14 | State space models and the Kalman filter |
 
-The list for Chapters 4 to 15 is provisional, because those chapters are still in preparation. The following code installs only the packages that are missing.
+The list for Chapters 8 to 15 is provisional, because those chapters are still in preparation. The following code installs only the packages that are missing.
 
 ```{r}
 #| eval: false
 #| code-fold: false
 
-packages <- c("fpp3", "knitr", "rmarkdown", "vars", "strucchange", "tseries",
+packages <- c("fpp3", "knitr", "rmarkdown", "vars", "strucchange", "forecast", "tseries",
               "urca", "bootUR", "tsDyn", "MTS", "svars", "rmgarch",
               "tsmarch", "BVAR", "KFAS")
 
