@@ -338,6 +338,28 @@ A complete analysis from the research question to the report.
 
 ::::
 
+### Conclusion {.unnumbered .unlisted .part}
+
+:::: {.chapters}
+
+::: {.chapter}
+
+::: {.no}
+Chapter 16
+:::
+
+::: {.name}
+[Choosing a Model for the Research Objective](chapters/16-conclusion.qmd)
+:::
+
+::: {.about}
+Mapping research objectives to models, with example objectives for each model.
+:::
+
+:::
+
+::::
+
 ### Other pages {.unnumbered .unlisted .part}
 
 [Preface](preface.qmd) · [References](references.qmd) · [Appendix A: Matrix Algebra Review](appendices/appendix-matrix.qmd) · [Appendix B: R Packages](appendices/appendix-r.qmd) · [Appendix C: Datasets](appendices/appendix-data.qmd)

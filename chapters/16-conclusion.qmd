@@ -1,0 +1,216 @@
+# Choosing a Model for the Research Objective {#sec-conclusion}
+
+{{< include ../_notation.qmd >}}
+
+The previous chapters introduced many models, from the VAR to multivariate GARCH and dynamic factor models. In practice, the most common difficulty faced by students is not how to estimate a model but which model to estimate. The choice should be driven by the research objective, and then confirmed by the properties of the data. This chapter brings the book together by mapping research objectives to models. It explains how the wording of an objective points to a method, gives examples of objectives that each model can answer, and lists the mismatches between objective and model that are most often seen in student projects.
+
+## From the research objective to the model
+
+A research objective states what the study intends to find out. In time series research, most objectives belong to one of six types.
+
+1.  **Description.** The study describes the behaviour of several series, such as their trends, seasonality and co-movement.
+2.  **Prediction and lead-lag relationships.** The study asks whether one variable helps to predict another.
+3.  **Long-run relationships.** The study asks whether variables move together in the long run and how they adjust after a deviation.
+4.  **Dynamic effects of shocks.** The study measures how a variable responds over time to an unexpected change in another variable.
+5.  **Forecasting.** The study produces forecasts and compares the accuracy of competing models.
+6.  **Risk and volatility.** The study models the variances and correlations of returns rather than their levels.
+
+The type of objective narrows down the family of models. The properties of the data then decide the specific model within that family. These properties include the order of integration, the presence of cointegration, the number of variables relative to the sample size and the frequency of the data. @fig-objective-map summarises the first step, and @fig-process in @sec-introduction gives the second step for the VAR family.
+
+```{mermaid}
+%%| label: fig-objective-map
+%%| fig-cap: "Mapping the main research objective to a family of models. The chapters where each model is discussed are given in brackets."
+flowchart TD
+  A{"What is the main<br/>research objective?"}
+  A --> B["Describe co-movement<br/>Time plots, CCF, CCM<br/>(Chapters 2 and 3)"]
+  A --> C["Prediction, relationships<br/>and forecasting"]
+  A --> D["Effects of shocks<br/>or policy"]
+  A --> E["Risk, volatility and<br/>time-varying correlation"]
+  A --> F["Many series or<br/>short sample"]
+  C --> G{"Stationary?<br/>(Chapter 8)"}
+  G -- "Yes" --> H["VAR in levels<br/>(Chapters 4 to 7)"]
+  G -- "No" --> I{"Cointegrated?<br/>(Chapter 9)"}
+  I -- "Yes" --> J["VECM<br/>(Chapter 10)"]
+  I -- "No" --> K["VAR in differences<br/>(Chapter 15)"]
+  C --> L["External driver:<br/>VARX (Chapter 11)"]
+  D --> M["Impulse responses and FEVD<br/>(Chapter 6)<br/>Structural VAR (Chapter 12)"]
+  E --> N["EWMA, BEKK, DCC<br/>(Chapter 13)"]
+  F --> O["Bayesian VAR,<br/>factor models<br/>(Chapter 14)"]
+```
+
+It is important to note that a single study often has several objectives, and these may require different tools from the same model. For example, a VECM can answer an objective about the long-run relationship through its cointegrating vector, an objective about adjustment through its loading coefficients, and an objective about forecasting through its predictions. Hence, the model is chosen to suit the main objective, and the other objectives are answered with the outputs of that model wherever possible.
+
+## The wording of the objective
+
+The verb and the phrasing of an objective indicate the statistical question that must be answered. @tbl-verbs maps common phrasings to the method that answers them and to the evidence that should be reported. A student who writes an objective should be able to point to the row of this table that it belongs to. If no row fits, the objective is probably too vague.
+
+| Phrasing of the objective | Statistical question | Method | Evidence to report | Chapter |
+|:--------------|:--------------|:--------------|:--------------|:--:|
+| To describe the behaviour of and relationship between ... | What patterns and correlations are present? | Time plots, cross-correlation function, sample cross-correlation matrices | Plots, correlation tables | 2, 3 |
+| To determine the order of integration of ... | Are the series stationary? | ADF, PP and KPSS tests | Test statistics for levels and differences | 8 |
+| To determine whether X Granger-causes Y | Do past values of X improve the prediction of Y? | Granger causality test in a VAR, or the Toda-Yamamoto test for I(1) series | Wald or $F$ statistics and $p$-values | 6, 15 |
+| To examine the long-run relationship between ... | Do the series share a common stochastic trend? | Engle-Granger and Johansen tests | Trace and maximum eigenvalue statistics, cointegrating vector | 9 |
+| To examine the speed of adjustment towards equilibrium | How fast are deviations corrected? | VECM | Adjustment (loading) coefficients | 10 |
+| To measure the response of Y to a shock in X | How does Y change over time after an unexpected change in X? | Impulse response functions from a VAR, VECM or structural VAR | Impulse responses with confidence bands | 6, 12 |
+| To determine the contribution of each variable to the variation of Y | How much of the forecast error of Y is due to each shock? | Forecast error variance decomposition | Variance shares at several horizons | 6 |
+| To examine the effect of an external variable on ... | How do the system variables respond to a variable determined outside the system? | VARX | Coefficients of the exogenous variable | 11 |
+| To forecast Y | What are the future values of Y and their uncertainty? | VAR, VECM or BVAR forecasts, with univariate benchmarks | Point forecasts, intervals, hold-out accuracy | 7 |
+| To compare the forecasting performance of models | Which model forecasts more accurately? | Hold-out or rolling evaluation, Diebold-Mariano test | RMSE, MAE, MAPE and test results | 7 |
+| To model the volatility and correlation of returns | Do the variances and correlations change over time? | Multivariate ARCH test, BEKK, DCC | Parameter estimates, conditional correlations | 13 |
+| To summarise many indicators | Can many series be described by a few common factors? | Principal components, dynamic factor model | Variance explained, factor loadings | 14 |
+
+: Phrasings of research objectives and the methods that answer them. {#tbl-verbs}
+
+It can be observed that some phrasings are commonly used but do not match any method. The phrase "to determine the effect of X on Y" is an example. It may mean a Granger causality test, an impulse response or a coefficient in a VARX model, and these answer different questions. Hence, the objective should be written more precisely, for instance as "to measure the response of Y to a shock in X over 12 months".
+
+## Example research objectives for each model
+
+This section gives example research objectives that can be answered by each model in the book. The examples use Malaysian data that are publicly available, such as the series published by the Department of Statistics Malaysia (DOSM) and Bank Negara Malaysia (BNM). They are intended as illustrations of how an objective can be matched to a model, and each one should be checked against the data and the literature before it is used in a project.
+
+### Exploratory analysis
+
+Exploratory methods answer descriptive objectives and are the first step of every study [@hyndman2021, ch. 2; @tsay2014, ch. 1].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To describe the trend and seasonal patterns of the monthly industrial production indices of mining, manufacturing and electricity | IPI by section (DOSM) | Time plots, STL decomposition, strength of trend and seasonality |
+| To examine the lead-lag correlation between Malaysian exports and manufacturing output | Total exports (DOSM), manufacturing IPI | Cross-correlation function of the growth rates |
+
+### VAR models
+
+A VAR model is used when the series are stationary and the objective concerns their joint dynamics, prediction or short-run relationships [@lutkepohl2005, ch. 2; @kilian2017, ch. 2].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To determine whether the growth of manufacturing output Granger-causes the growth of electricity output | Monthly growth of the manufacturing and electricity IPI | VAR in growth rates, Granger causality test |
+| To measure the response of inflation to a shock in the growth of fuel prices | Monthly inflation of the CPI and of the transport division (DOSM) | VAR, impulse responses with bootstrap bands |
+| To determine the contribution of each sector to the forecast error variance of total industrial production | IPI growth by section | VAR, forecast error variance decomposition |
+
+### Unit root tests, cointegration and VECM
+
+When the variables are I(1), the objective about the long run is answered by cointegration tests, and a VECM describes both the long-run relationship and the short-run adjustment [@juselius2006, ch. 1; @johansen1995].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To determine the order of integration of the Kuala Lumpur Composite Index, the ringgit exchange rate and the overnight policy rate | KLCI (Bursa Malaysia), MYR/USD rate and OPR (BNM) | ADF, PP and KPSS tests for levels and differences |
+| To examine the long-run relationship between household electricity consumption and real income | Electricity consumption, real GDP or income | Johansen trace test, normalised cointegrating vector |
+| To examine the speed of adjustment of domestic palm oil prices towards world vegetable oil prices | Palm oil and soybean oil prices | VECM, adjustment coefficients |
+
+### VARMA and VARX models
+
+A VARMA model is used when a VAR needs many lags to remove residual autocorrelation, and a VARX model is used when a variable is determined outside the system [@tsay2014, ch. 3; @lutkepohl2005, ch. 10].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To examine the effect of world oil prices on Malaysian inflation and industrial production | CPI inflation, IPI growth, with the Brent oil price as an exogenous variable | VARX, coefficients and dynamic multipliers of the oil price |
+| To compare a parsimonious VARMA model with a VAR model for the monthly growth of exports and imports | Export and import growth (DOSM) | VARMA(1,1) and VAR($p$), AIC and BIC |
+
+### Structural VAR models
+
+A structural VAR model is used when the objective concerns the effect of an economic shock that has a clear interpretation, such as a monetary policy shock [@kilian2017, ch. 8; @ramey2016].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To measure the effect of a monetary policy shock on output and inflation in Malaysia | IPI, CPI, OPR or interbank rate, exchange rate | Structural VAR with zero or sign restrictions, structural impulse responses |
+| To determine the effect of a world palm oil price shock on Malaysian output | Palm oil price, IPI, CPI | Structural VAR with the oil price ordered first, impulse responses |
+
+@raghavan2012 and @zaidi2022 are examples of published studies of this type for Malaysia.
+
+### Multivariate volatility models
+
+Multivariate GARCH models are used when the objective concerns risk, such as the volatility of returns, the correlation between markets or volatility spillover. They require returns at a daily or weekly frequency and a long sample [@tsay2014, ch. 7; @francq2019].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To examine whether the correlation between the Malaysian and Singapore stock markets changes over time | Daily returns of the KLCI and the Straits Times Index | DCC model, test of constant correlation, plot of conditional correlations |
+| To examine volatility spillover between the ringgit exchange rate and the Malaysian stock market | Daily returns of MYR/USD and the KLCI | BEKK model, significance of the off-diagonal ARCH and GARCH coefficients |
+
+### Bayesian VAR, state space and factor models
+
+These models are used when the number of series is large relative to the sample size, or when there are missing observations or unobserved components [@chan2020; @durbin2012; @stock2016].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To forecast monthly inflation using a large set of price and activity indicators | CPI divisions, IPI, trade, exchange rate | Bayesian VAR with a Minnesota prior, rolling forecast evaluation |
+| To construct a common inflation factor from the 13 divisions of the CPI | Monthly inflation by CPI division | Principal components or dynamic factor model, loadings and variance explained |
+| To estimate the underlying trend of manufacturing output during periods with missing or distorted observations | Manufacturing IPI | Local level or local linear trend model with the Kalman smoother |
+
+### A complete set of objectives for one study
+
+A project usually has two or three objectives that build on each other. The following set is based on the case study in @sec-casestudy and shows how the objectives can be linked to the steps of the analysis.
+
+> **Title:** The dynamic relationship between exports, manufacturing output and consumer prices in Malaysia
+>
+> 1.  To determine the order of integration of exports, manufacturing output and the consumer price index in Malaysia.
+> 2.  To examine the long-run and causal relationships between exports, manufacturing output and the consumer price index.
+> 3.  To measure the response of manufacturing output and consumer prices to a shock in exports.
+> 4.  To compare the forecasting performance of multivariate and univariate models for the three series.
+
+The first objective is answered by unit root tests, which also decide the model for the remaining objectives. The second objective is answered by the Johansen test and, since cointegration was not robust in @sec-casestudy, by Toda-Yamamoto causality tests. The third is answered by the impulse responses and variance decompositions of the VAR in differences. The fourth is answered by a hold-out comparison with univariate benchmarks. It is worth noting that every objective is answered by a specific table or figure in the case study, which is a useful check that the objectives are realistic.
+
+## Common mismatches between objective and model
+
+Several mismatches between the objective and the model appear frequently in student projects. @tbl-mismatch lists them, together with the reason each is a problem and the correct approach.
+
+| Mismatch | Why it is a problem | Correct approach |
+|:----------------|:--------------------|:----------------|
+| Testing Granger causality with the usual $F$ test in a VAR in levels when the variables are I(1) | The test statistic may not follow the usual distribution [@toda1995] | Use the Toda-Yamamoto approach, or test in a VAR in differences or a VECM |
+| Fitting a VECM without evidence of cointegration | The error correction term is then spurious and may distort the results | Report the Johansen test, check its sensitivity to the lag order, and use a VAR in differences if cointegration is not supported |
+| Differencing cointegrated series and fitting a VAR | The long-run information is lost, and the model is misspecified | Use a VECM |
+| Interpreting Granger causality as true causality | Granger causality concerns prediction, not cause and effect [@granger1969] | Describe the result as predictive ability, or use a structural VAR with justified restrictions |
+| Reporting impulse responses without stating the ordering or identification | The responses depend on the identifying assumptions | State the ordering or the restrictions, justify them and check the sensitivity |
+| Choosing the forecasting model by in-sample fit only | A good in-sample fit does not guarantee accurate forecasts | Use a hold-out or rolling evaluation and compare with simple benchmarks [@hewamalage2023] |
+| Fitting a large VAR to a short sample | The number of parameters, $k(kp+1)$, can exceed what the data can estimate | Reduce the number of variables or lags, or use a Bayesian VAR |
+| Fitting a multivariate GARCH model to monthly levels or a short sample | GARCH models describe the variance of returns and require many observations | Use returns at a daily or weekly frequency, or use a model for the mean if the objective concerns levels |
+
+: Common mismatches between the research objective and the model. {#tbl-mismatch}
+
+As a rough guide to the data required, a VAR model should have many more observations than parameters in each equation, $kp + 1$. Furthermore, cointegration tests depend more on the length of the period than on the number of observations, so a few years of monthly data may not be enough to study a long-run relationship even when the sample size seems large. For multivariate GARCH models, several hundred or more daily returns are usually needed to estimate the volatility parameters reliably.
+
+## Concluding remarks
+
+This book has followed the path of a multivariate time series analysis, from exploring several series to modelling them with a VAR, dealing with unit roots and cointegration, extending the model in several directions, and finally applying the methods to Malaysian data. The main message of this chapter is that the research objective comes first. It determines the family of models, while the data determine the specific model within that family. An analysis is convincing when every objective is answered by a specific result, when every modelling decision is justified and reported, and when the conclusions do not claim more than the evidence supports [@stock2001; @juselius2021].
+
+It is also worth noting that the field continues to develop. Local projections, large Bayesian VARs, high-dimensional factor models and machine learning methods are active areas of research, as discussed in @sec-further. Nevertheless, the VAR and VECM remain the foundation on which these methods are built, and a good understanding of them is the best preparation for the newer methods.
+
+## Summary
+
+-   The research objective determines the family of models, and the properties of the data determine the specific model within that family.
+-   Most objectives in time series research concern description, prediction, long-run relationships, the effects of shocks, forecasting, or risk and volatility.
+-   The wording of an objective should point to a specific statistical question and a specific piece of evidence, as in @tbl-verbs.
+-   The objectives of one study should build on each other, with the unit root tests usually coming first because they decide the model for the later objectives.
+-   Common mismatches, such as Granger tests on I(1) series in levels or a VECM without cointegration, can be avoided by checking the objective against the model before the analysis begins.
+
+## Exercises
+
+1.  For each of the following objectives, identify the type of objective, the model and the evidence that should be reported.
+    a.  To examine the long-run relationship between the KLCI and the ringgit exchange rate.
+    b.  To forecast monthly electricity output for the next 12 months.
+    c.  To measure the response of the KLCI to an increase in the overnight policy rate.
+
+2.  The objective "to determine the effect of exports on manufacturing output" is vague. Rewrite it in three different ways, so that it is answered by a Granger causality test, an impulse response function and a VARX model respectively.
+
+3.  A student tests Granger causality between two I(1) series with the $F$ test in a VAR in levels and finds a $p$-value of 0.03. Explain the problem and describe a correct procedure.
+
+4.  Write a set of three linked research objectives for a study of the relationship between palm oil prices, the ringgit exchange rate and Malaysian exports. Identify the model and the output that answer each objective.
+
+5.  A student has 60 monthly observations on eight variables and wishes to forecast inflation with a VAR(4) model. Calculate the number of parameters in each equation and in the whole model, and suggest a more suitable approach.
+
+6.  Explain why a multivariate GARCH model is not appropriate for the objective "to examine the relationship between monthly CPI inflation and IPI growth". Suggest a suitable model.
+
+7.  Choose a published study that uses a VAR or VECM with Malaysian data, such as @raghavan2012 or @zaidi2022. Identify its research objectives, and assess whether the model and the reported evidence answer each objective.
+
+## Sources and further reading {.unnumbered}
+
+| Section | Textbooks | Articles, software and data |
+|:----------|:----------------|:----------------------|
+| From the research objective to the model | @kilian2017 [ch. 1]; @lutkepohl2005 [ch. 1] | @sims1980; @stock2001 |
+| The wording of the objective | @hyndman2021 [ch. 1]; @tsay2014 [ch. 2] | @granger1969; @toda1995; @diebold1995 |
+| Example research objectives for each model | @juselius2006 [ch. 1]; @tsay2014 [ch. 3, 7]; @durbin2012 [ch. 1] | @raghavan2012; @zaidi2022; @tang2013; @ibrahim2003; @ramey2016; @chan2020; @stock2016 |
+| Common mismatches between objective and model | @lutkepohl2005 [ch. 6]; @enders2014 [ch. 5] | @toda1995; @hewamalage2023; @lenza2022 |
+| Concluding remarks | @kilian2017 [ch. 1] | @stock2001; @juselius2021; @montiel2025 |
+
+## References {.unnumbered}
+
+::: {#chapter-refs}
+:::

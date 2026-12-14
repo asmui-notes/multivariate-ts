@@ -11,6 +11,7 @@ This book introduces the analysis and forecasting of several related time series
 -   **Non-Stationary Series and Long-Run Relationships** (Chapters 8–10)
 -   **Extensions** (Chapters 11–14)
 -   **Application** (Chapter 15)
+-   **Conclusion** (Chapter 16)
 
 ## Software and data {.unnumbered}
 

@@ -127,6 +127,16 @@ Preface
 - 15.5 Interpretation and forecasting
 - 15.6 Reporting the results
 
+## Part VI: Conclusion
+
+**Chapter 16. Choosing a Model for the Research Objective**
+
+- 16.1 From the research objective to the model
+- 16.2 The wording of the objective
+- 16.3 Example research objectives for each model
+- 16.4 Common mismatches between objective and model
+- 16.5 Concluding remarks
+
 ## Appendices
 
 **Appendix A. Matrix Algebra Review**: Matrix operations; Eigenvalues and eigenvectors; Kronecker product and vec operator
