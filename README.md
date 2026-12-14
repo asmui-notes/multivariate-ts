@@ -1,6 +1,6 @@
 # Multivariate Time Series Analysis and Forecasting
 
-A book project by Muhammad Asmu'i bin Abdul Rahim. **Status:** Chapters 1 to 16 and Appendices A to C of the web version are drafted. The print version is still a skeleton.
+A book project by Muhammad Asmu'i bin Abdul Rahim. **Status:** Chapters 1 to 17 and Appendices A to C of the web version are drafted. The print version is still a skeleton.
 
 It assumes knowledge of stationarity, the ACF and PACF, and ARIMA models.
 
@@ -21,9 +21,10 @@ It assumes knowledge of stationarity, the ACF and PACF, and ARIMA models.
 | 11 | VARMA and VARX Models | Extensions | `11-varma-varx` |
 | 12 | Structural VAR | Extensions | `12-svar` |
 | 13 | Multivariate Volatility Models | Extensions | `13-volatility` |
-| 14 | Further Topics | Extensions | `14-further-topics` |
-| 15 | Case Study: Malaysian Economic Data | Application | `15-case-study` |
-| 16 | Choosing a Model for the Research Objective | Conclusion | `16-conclusion` |
+| 14 | Nonlinear Time Series Models | Extensions | `14-nonlinear` |
+| 15 | Further Topics | Extensions | `15-further-topics` |
+| 16 | Case Study: Malaysian Economic Data | Application | `16-case-study` |
+| 17 | Choosing a Model for the Research Objective | Conclusion | `17-conclusion` |
 
 The full list of sections is in [TOC.md](TOC.md).
 

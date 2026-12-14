@@ -275,8 +275,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./chapters/14-further-topics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
+  <a href="./chapters/14-nonlinear.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Nonlinear Time Series Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/15-further-topics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
   </div>
 </li>
       </ul>
@@ -292,8 +298,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./chapters/15-case-study.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
+  <a href="./chapters/16-case-study.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
   </div>
 </li>
       </ul>
@@ -309,8 +315,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./chapters/16-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
+  <a href="./chapters/17-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
   </div>
 </li>
       </ul>
@@ -576,7 +582,18 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 <p>Chapter 14</p>
 </div>
 <div class="name">
-<p><a href="./chapters/14-further-topics.html">Further Topics</a></p>
+<p><a href="./chapters/14-nonlinear.html">Nonlinear Time Series Models</a></p>
+</div>
+<div class="about">
+<p>Tests for nonlinearity, threshold, smooth transition and Markov switching models, and threshold VAR.</p>
+</div>
+</div>
+<div class="chapter">
+<div class="no">
+<p>Chapter 15</p>
+</div>
+<div class="name">
+<p><a href="./chapters/15-further-topics.html">Further Topics</a></p>
 </div>
 <div class="about">
 <p>Bayesian VAR, state space models, dynamic factor models and machine learning.</p>
@@ -589,10 +606,10 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 <div class="chapters">
 <div class="chapter">
 <div class="no">
-<p>Chapter 15</p>
+<p>Chapter 16</p>
 </div>
 <div class="name">
-<p><a href="./chapters/15-case-study.html">Case Study: Malaysian Economic Data</a></p>
+<p><a href="./chapters/16-case-study.html">Case Study: Malaysian Economic Data</a></p>
 </div>
 <div class="about">
 <p>A complete analysis from the research question to the report.</p>
@@ -605,10 +622,10 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 <div class="chapters">
 <div class="chapter">
 <div class="no">
-<p>Chapter 16</p>
+<p>Chapter 17</p>
 </div>
 <div class="name">
-<p><a href="./chapters/16-conclusion.html">Choosing a Model for the Research Objective</a></p>
+<p><a href="./chapters/17-conclusion.html">Choosing a Model for the Research Objective</a></p>
 </div>
 <div class="about">
 <p>Mapping research objectives to models, with example objectives for each model.</p>
@@ -655,7 +672,7 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>vars</code></td>
-<td style="text-align: left;">Chapters 1, 4–7, 10–12, 14, 15</td>
+<td style="text-align: left;">Chapters 1, 4–7, 10–12, 15, 16</td>
 <td style="text-align: left;">VAR estimation, diagnostics, impulse responses, forecasts and structural VAR</td>
 </tr>
 <tr class="odd">
@@ -670,7 +687,7 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>urca</code></td>
-<td style="text-align: left;">Chapters 8–10, 15</td>
+<td style="text-align: left;">Chapters 8–10, 16</td>
 <td style="text-align: left;">Unit root tests and the Johansen procedure</td>
 </tr>
 <tr class="even">
@@ -699,13 +716,33 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 <td style="text-align: left;">Newer implementation of multivariate GARCH models, suggested as further reading</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;"><code>BVAR</code></td>
+<td style="text-align: left;"><code>tsDyn</code></td>
 <td style="text-align: left;">Chapter 14</td>
+<td style="text-align: left;">Threshold and smooth transition models, threshold VAR</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>MSwM</code></td>
+<td style="text-align: left;">Chapter 14</td>
+<td style="text-align: left;">Markov switching models</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>tseries</code></td>
+<td style="text-align: left;">Chapter 14</td>
+<td style="text-align: left;">BDS and Teräsvirta tests of linearity</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>TSA</code></td>
+<td style="text-align: left;">Chapter 14</td>
+<td style="text-align: left;">Keenan and Tsay tests of linearity</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>BVAR</code></td>
+<td style="text-align: left;">Chapter 15</td>
 <td style="text-align: left;">Bayesian VAR</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>KFAS</code></td>
-<td style="text-align: left;">Chapter 14</td>
+<td style="text-align: left;">Chapter 15</td>
 <td style="text-align: left;">State space models and the Kalman filter</td>
 </tr>
 </tbody>
@@ -713,8 +750,8 @@ main h3.part { font-size: 1.05rem; font-weight: 600; color: #4c5a6e; margin: 1.9
 <p>The packages marked as optional are not needed to render the book. The following code installs only the packages that are missing.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>packages <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"fpp3"</span>, <span class="st">"knitr"</span>, <span class="st">"rmarkdown"</span>, <span class="st">"vars"</span>, <span class="st">"strucchange"</span>, <span class="st">"forecast"</span>, <span class="st">"urca"</span>,</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>              <span class="st">"bootUR"</span>, <span class="st">"MTS"</span>, <span class="st">"svars"</span>, <span class="st">"rmgarch"</span>,</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>              <span class="st">"tsmarch"</span>, <span class="st">"BVAR"</span>, <span class="st">"KFAS"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>              <span class="st">"bootUR"</span>, <span class="st">"MTS"</span>, <span class="st">"svars"</span>, <span class="st">"rmgarch"</span>, <span class="st">"tsmarch"</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>              <span class="st">"tsDyn"</span>, <span class="st">"MSwM"</span>, <span class="st">"tseries"</span>, <span class="st">"TSA"</span>, <span class="st">"BVAR"</span>, <span class="st">"KFAS"</span>)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">setdiff</span>(packages, <span class="fu">rownames</span>(<span class="fu">installed.packages</span>())))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>

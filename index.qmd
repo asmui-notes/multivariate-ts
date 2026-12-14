@@ -305,7 +305,23 @@ Chapter 14
 :::
 
 ::: {.name}
-[Further Topics](chapters/14-further-topics.qmd)
+[Nonlinear Time Series Models](chapters/14-nonlinear.qmd)
+:::
+
+::: {.about}
+Tests for nonlinearity, threshold, smooth transition and Markov switching models, and threshold VAR.
+:::
+
+:::
+
+::: {.chapter}
+
+::: {.no}
+Chapter 15
+:::
+
+::: {.name}
+[Further Topics](chapters/15-further-topics.qmd)
 :::
 
 ::: {.about}
@@ -323,11 +339,11 @@ Bayesian VAR, state space models, dynamic factor models and machine learning.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 15
+Chapter 16
 :::
 
 ::: {.name}
-[Case Study: Malaysian Economic Data](chapters/15-case-study.qmd)
+[Case Study: Malaysian Economic Data](chapters/16-case-study.qmd)
 :::
 
 ::: {.about}
@@ -345,11 +361,11 @@ A complete analysis from the research question to the report.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 16
+Chapter 17
 :::
 
 ::: {.name}
-[Choosing a Model for the Research Objective](chapters/16-conclusion.qmd)
+[Choosing a Model for the Research Objective](chapters/17-conclusion.qmd)
 :::
 
 ::: {.about}
@@ -373,17 +389,21 @@ All of the packages below are available on CRAN. The first three are needed by e
 | `fpp3` | All chapters | Loads `tsibble`, `feasts`, `fable`, `dplyr`, `tidyr`, `ggplot2` and `lubridate` for data handling, plots and univariate models |
 | `knitr` | All chapters | Tables, and running the R code in the `.qmd` files |
 | `rmarkdown` | All chapters | Rendering the `.qmd` files with Quarto |
-| `vars` | Chapters 1, 4–7, 10–12, 14, 15 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
+| `vars` | Chapters 1, 4–7, 10–12, 15, 16 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
 | `strucchange` | Chapter 5 | Parameter stability tests |
 | `forecast` | Chapter 7 | Diebold-Mariano test for comparing forecasts |
-| `urca` | Chapters 8–10, 15 | Unit root tests and the Johansen procedure |
+| `urca` | Chapters 8–10, 16 | Unit root tests and the Johansen procedure |
 | `bootUR` | Chapter 8 (optional) | Bootstrap unit root tests, suggested as further reading |
 | `MTS` | Chapters 11, 13 | VARMA, VARX and BEKK models |
 | `svars` | Chapter 12 | Data-driven identification of structural VAR |
 | `rmgarch` | Chapter 13 | DCC GARCH models and the test of constant correlation |
 | `tsmarch` | Chapter 13 (optional) | Newer implementation of multivariate GARCH models, suggested as further reading |
-| `BVAR` | Chapter 14 | Bayesian VAR |
-| `KFAS` | Chapter 14 | State space models and the Kalman filter |
+| `tsDyn` | Chapter 14 | Threshold and smooth transition models, threshold VAR |
+| `MSwM` | Chapter 14 | Markov switching models |
+| `tseries` | Chapter 14 | BDS and Teräsvirta tests of linearity |
+| `TSA` | Chapter 14 | Keenan and Tsay tests of linearity |
+| `BVAR` | Chapter 15 | Bayesian VAR |
+| `KFAS` | Chapter 15 | State space models and the Kalman filter |
 
 The packages marked as optional are not needed to render the book. The following code installs only the packages that are missing.
 
@@ -392,8 +412,8 @@ The packages marked as optional are not needed to render the book. The following
 #| code-fold: false
 
 packages <- c("fpp3", "knitr", "rmarkdown", "vars", "strucchange", "forecast", "urca",
-              "bootUR", "MTS", "svars", "rmgarch",
-              "tsmarch", "BVAR", "KFAS")
+              "bootUR", "MTS", "svars", "rmgarch", "tsmarch",
+              "tsDyn", "MSwM", "tseries", "TSA", "BVAR", "KFAS")
 
 install.packages(setdiff(packages, rownames(installed.packages())))
 ```

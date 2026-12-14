@@ -6,7 +6,7 @@ The previous chapters introduced many models, from the VAR to multivariate GARCH
 
 ## From the research objective to the model
 
-A research objective states what the study intends to find out. In time series research, most objectives belong to one of six types.
+A research objective states what the study intends to find out. In time series research, most objectives belong to one of seven types.
 
 1.  **Description.** The study describes the behaviour of several series, such as their trends, seasonality and co-movement.
 2.  **Prediction and lead-lag relationships.** The study asks whether one variable helps to predict another.
@@ -14,6 +14,7 @@ A research objective states what the study intends to find out. In time series r
 4.  **Dynamic effects of shocks.** The study measures how a variable responds over time to an unexpected change in another variable.
 5.  **Forecasting.** The study produces forecasts and compares the accuracy of competing models.
 6.  **Risk and volatility.** The study models the variances and correlations of returns rather than their levels.
+7.  **Regimes and asymmetry.** The study asks whether the dynamics differ between states of the system, such as recessions and expansions, or between small and large deviations from equilibrium.
 
 The type of objective narrows down the family of models. The properties of the data then decide the specific model within that family. These properties include the order of integration, the presence of cointegration, the number of variables relative to the sample size and the frequency of the data. @fig-objective-map summarises the first step, and @fig-process in @sec-introduction gives the second step for the VAR family.
 
@@ -31,11 +32,13 @@ flowchart TD
   G -- "Yes" --> H["VAR in levels<br/>(Chapters 4 to 7)"]
   G -- "No" --> I{"Cointegrated?<br/>(Chapter 9)"}
   I -- "Yes" --> J["VECM<br/>(Chapter 10)"]
-  I -- "No" --> K["VAR in differences<br/>(Chapter 15)"]
+  I -- "No" --> K["VAR in differences<br/>(Chapter 16)"]
   C --> L["External driver:<br/>VARX (Chapter 11)"]
   D --> M["Impulse responses and FEVD<br/>(Chapter 6)<br/>Structural VAR (Chapter 12)"]
   E --> N["EWMA, BEKK, DCC<br/>(Chapter 13)"]
-  F --> O["Bayesian VAR,<br/>factor models<br/>(Chapter 14)"]
+  F --> O["Bayesian VAR,<br/>factor models<br/>(Chapter 15)"]
+  A --> P["Regimes, thresholds<br/>or asymmetry"]
+  P --> Q["SETAR, STAR,<br/>Markov switching,<br/>TVAR, TVECM<br/>(Chapter 14)"]
 ```
 
 It is important to note that a single study often has several objectives, and these may require different tools from the same model. For example, a VECM can answer an objective about the long-run relationship through its cointegrating vector, an objective about adjustment through its loading coefficients, and an objective about forecasting through its predictions. Hence, the model is chosen to suit the main objective, and the other objectives are answered with the outputs of that model wherever possible.
@@ -48,7 +51,7 @@ The verb and the phrasing of an objective indicate the statistical question that
 |:--------------|:--------------|:--------------|:--------------|:--:|
 | To describe the behaviour of and relationship between ... | What patterns and correlations are present? | Time plots, cross-correlation function, sample cross-correlation matrices | Plots, correlation tables | 2, 3 |
 | To determine the order of integration of ... | Are the series stationary? | ADF, PP and KPSS tests | Test statistics for levels and differences | 8 |
-| To determine whether X Granger-causes Y | Do past values of X improve the prediction of Y? | Granger causality test in a VAR, or the Toda-Yamamoto test for I(1) series | Wald or $F$ statistics and $p$-values | 6, 15 |
+| To determine whether X Granger-causes Y | Do past values of X improve the prediction of Y? | Granger causality test in a VAR, or the Toda-Yamamoto test for I(1) series | Wald or $F$ statistics and $p$-values | 6, 16 |
 | To examine the long-run relationship between ... | Do the series share a common stochastic trend? | Engle-Granger and Johansen tests | Trace and maximum eigenvalue statistics, cointegrating vector | 9 |
 | To examine the speed of adjustment towards equilibrium | How fast are deviations corrected? | VECM | Adjustment (loading) coefficients | 10 |
 | To measure the response of Y to a shock in X | How does Y change over time after an unexpected change in X? | Impulse response functions from a VAR, VECM or structural VAR | Impulse responses with confidence bands | 6, 12 |
@@ -57,7 +60,8 @@ The verb and the phrasing of an objective indicate the statistical question that
 | To forecast Y | What are the future values of Y and their uncertainty? | VAR, VECM or BVAR forecasts, with univariate benchmarks | Point forecasts, intervals, hold-out accuracy | 7 |
 | To compare the forecasting performance of models | Which model forecasts more accurately? | Hold-out or rolling evaluation, Diebold-Mariano test | RMSE, MAE, MAPE and test results | 7 |
 | To model the volatility and correlation of returns | Do the variances and correlations change over time? | Multivariate ARCH test, BEKK, DCC | Parameter estimates, conditional correlations | 13 |
-| To summarise many indicators | Can many series be described by a few common factors? | Principal components, dynamic factor model | Variance explained, factor loadings | 14 |
+| To summarise many indicators | Can many series be described by a few common factors? | Principal components, dynamic factor model | Variance explained, factor loadings | 15 |
+| To examine whether the dynamics of ... differ between regimes | Does the behaviour of the series change with the state of the system? | Linearity tests, SETAR, STAR, Markov switching, TVAR, TVECM | Linearity tests with bootstrap $p$-values, regime-specific coefficients, regime probabilities | 14 |
 
 : Phrasings of research objectives and the methods that answer them. {#tbl-verbs}
 
@@ -125,6 +129,16 @@ Multivariate GARCH models are used when the objective concerns risk, such as the
 | To examine whether the correlation between the Malaysian and Singapore stock markets changes over time | Daily returns of the KLCI and the Straits Times Index | DCC model, test of constant correlation, plot of conditional correlations |
 | To examine volatility spillover between the ringgit exchange rate and the Malaysian stock market | Daily returns of MYR/USD and the KLCI | BEKK model, significance of the off-diagonal ARCH and GARCH coefficients |
 
+### Nonlinear models
+
+Nonlinear models are used when the objective concerns regimes, asymmetry or adjustment that depends on the size of a deviation. Linearity should be tested first, and the nonlinear model should be justified by economic reasoning as well as by the tests [@terasvirta2010; @hamilton2016].
+
+| Example research objective | Variables | Method and key output |
+|:--------------------|:--------------|:--------------------|
+| To determine whether the dynamics of Malaysian export growth differ between crisis and normal periods | Three-month growth of exports (DOSM) | Markov switching AR model, regime means and variances, expected durations, smoothed regime probabilities |
+| To examine whether the adjustment of domestic palm oil prices to world prices depends on the size of the price gap | Domestic and world palm oil prices | Threshold VECM, Hansen-Seo test, adjustment coefficients in each regime |
+| To examine whether the response of output to an interest rate shock differs between periods of low and high growth | IPI growth, CPI inflation, OPR | Threshold VAR, generalised impulse responses in each regime |
+
 ### Bayesian VAR, state space and factor models
 
 These models are used when the number of series is large relative to the sample size, or when there are missing observations or unobserved components [@chan2020; @durbin2012; @stock2016].
@@ -162,6 +176,7 @@ Several mismatches between the objective and the model appear frequently in stud
 | Choosing the forecasting model by in-sample fit only | A good in-sample fit does not guarantee accurate forecasts | Use a hold-out or rolling evaluation and compare with simple benchmarks [@hewamalage2023] |
 | Fitting a large VAR to a short sample | The number of parameters, $k(kp+1)$, can exceed what the data can estimate | Reduce the number of variables or lags, or use a Bayesian VAR |
 | Fitting a multivariate GARCH model to monthly levels or a short sample | GARCH models describe the variance of returns and require many observations | Use returns at a daily or weekly frequency, or use a model for the mean if the objective concerns levels |
+| Choosing a threshold or regime switching model because it fits better in sample | The AIC ignores the search over the threshold, and nonlinear models can overfit | Test linearity with bootstrap $p$-values [@hansen1996] and compare forecasts with a linear model out of sample |
 
 : Common mismatches between the research objective and the model. {#tbl-mismatch}
 
@@ -176,7 +191,7 @@ It is also worth noting that the field continues to develop. Local projections, 
 ## Summary
 
 -   The research objective determines the family of models, and the properties of the data determine the specific model within that family.
--   Most objectives in time series research concern description, prediction, long-run relationships, the effects of shocks, forecasting, or risk and volatility.
+-   Most objectives in time series research concern description, prediction, long-run relationships, the effects of shocks, forecasting, risk and volatility, or regimes and asymmetry.
 -   The wording of an objective should point to a specific statistical question and a specific piece of evidence, as in @tbl-verbs.
 -   The objectives of one study should build on each other, with the unit root tests usually coming first because they decide the model for the later objectives.
 -   Common mismatches, such as Granger tests on I(1) series in levels or a VECM without cointegration, can be avoided by checking the objective against the model before the analysis begins.
@@ -206,8 +221,8 @@ It is also worth noting that the field continues to develop. Local projections, 
 |:----------|:----------------|:----------------------|
 | From the research objective to the model | @kilian2017 [ch. 1]; @lutkepohl2005 [ch. 1] | @sims1980; @stock2001 |
 | The wording of the objective | @hyndman2021 [ch. 1]; @tsay2014 [ch. 2] | @granger1969; @toda1995; @diebold1995 |
-| Example research objectives for each model | @juselius2006 [ch. 1]; @tsay2014 [ch. 3, 7]; @durbin2012 [ch. 1] | @raghavan2012; @zaidi2022; @tang2013; @ibrahim2003; @ramey2016; @chan2020; @stock2016 |
-| Common mismatches between objective and model | @lutkepohl2005 [ch. 6]; @enders2014 [ch. 5] | @toda1995; @hewamalage2023; @lenza2022 |
+| Example research objectives for each model | @juselius2006 [ch. 1]; @tsay2014 [ch. 3, 7]; @durbin2012 [ch. 1] | @raghavan2012; @zaidi2022; @tang2013; @ibrahim2003; @ramey2016; @hamilton2016; @hansen2002; @chan2020; @stock2016 |
+| Common mismatches between objective and model | @lutkepohl2005 [ch. 6]; @enders2014 [ch. 5] | @toda1995; @hewamalage2023; @lenza2022; @hansen1996 |
 | Concluding remarks | @kilian2017 [ch. 1] | @stock2001; @juselius2021; @montiel2025 |
 
 ## References {.unnumbered}

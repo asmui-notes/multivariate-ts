@@ -324,8 +324,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/14-further-topics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
+  <a href="../chapters/14-nonlinear.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Nonlinear Time Series Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-further-topics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
   </div>
 </li>
       </ul>
@@ -341,8 +347,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/15-case-study.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
+  <a href="../chapters/16-case-study.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
   </div>
 </li>
       </ul>
@@ -358,8 +364,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/16-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
+  <a href="../chapters/17-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
   </div>
 </li>
       </ul>
@@ -744,7 +750,7 @@ Table&nbsp;11.3: Comparison of a VAR(1), a VMA(1) and a VARMA model in echelon f
 \tag{11.5}\]</span></span></p>
 <p>where <span class="math inline">\(\x_t\)</span> is an <span class="math inline">\(m \times 1\)</span> vector of exogenous variables and each <span class="math inline">\(\boldsymbol{B}_j\)</span> is <span class="math inline">\(k \times m\)</span>. This is the <strong>VARX(<span class="math inline">\(p\)</span>, <span class="math inline">\(s\)</span>)</strong> model <span class="citation" data-cites="lutkepohl2005 tsay2014">(<a href="../references.html#ref-lutkepohl2005" role="doc-biblioref">Lütkepohl, 2005</a>, ch.&nbsp;10; <a href="../references.html#ref-tsay2014" role="doc-biblioref">Tsay, 2014</a>, ch.&nbsp;6)</span>. The impulse dummies for 2020 in <a href="10-vecm.html" class="quarto-xref"><span>Chapter 10</span></a> are a simple case of exogenous variables.</p>
 <p>The coefficients are estimated by OLS equation by equation, exactly as for a VAR. The key assumption is that <span class="math inline">\(\x_t\)</span> is not correlated with <span class="math inline">\(\eps_t\)</span>, which means that the shocks to <span class="math inline">\(\y_t\)</span> do not feed back into <span class="math inline">\(\x_t\)</span>, either in the same month or later. If this fails, the estimates of <span class="math inline">\(\boldsymbol{B}_0\)</span> are biased, and the impulse responses of <span class="math inline">\(\y_t\)</span> to <span class="math inline">\(\x_t\)</span> are misleading. Hence, the choice of exogenous variables should be justified by the structure of the economy rather than by statistical fit.</p>
-<p>The example uses the monthly growth of total Malaysian exports, seasonally adjusted by STL and measured as <span class="math inline">\(100 \Delta \log\)</span>, as an exogenous variable for the three IPI growth rates. The export data are introduced in <a href="15-case-study.html" class="quarto-xref"><span>Chapter 15</span></a>. Exports respond mainly to foreign demand, which is the motivation for treating them as exogenous. However, it is important to note that manufactured goods make up a large part of exports, so the assumption is open to question, and this is examined below.</p>
+<p>The example uses the monthly growth of total Malaysian exports, seasonally adjusted by STL and measured as <span class="math inline">\(100 \Delta \log\)</span>, as an exogenous variable for the three IPI growth rates. The export data are introduced in <a href="16-case-study.html" class="quarto-xref"><span>Chapter 16</span></a>. Exports respond mainly to foreign demand, which is the motivation for treating them as exogenous. However, it is important to note that manufactured goods make up a large part of exports, so the assumption is open to question, and this is examined below.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -837,7 +843,7 @@ Table&nbsp;11.4: Coefficients on export growth in a VARX(1, 1) model for the IPI
 </div>
 </div>
 <p><a href="#tbl-varx" class="quarto-xref">Table&nbsp;<span>11.4</span></a> shows that current export growth is strongly related to manufacturing growth. A 1 percentage point rise in export growth is associated with a rise of 0.230 percentage points in manufacturing growth in the same month, and the residual standard deviation of the manufacturing equation falls from 1.82 to 1.18. Electricity also responds significantly, while mining does not. The lagged export growth is not significant in any equation. Hence, the link is contemporaneous.</p>
-<p>The exogeneity assumption can be checked partly. If the IPI growth rates help to predict future export growth, exports are not exogenous. A Granger causality test from the three IPI growth rates to export growth gives <span class="math inline">\(F = 1.94\)</span> with <span class="math inline">\(p = 0.124\)</span>, so there is no evidence of feedback from past production to exports. Nevertheless, this test cannot detect feedback within the same month. Since exports include manufactured goods, a shock to manufacturing output is likely to raise exports in the same month, and the large coefficient on current exports partly reflects this. In such a case, it is better to treat exports as an endogenous variable, as in the case study in <a href="15-case-study.html" class="quarto-xref"><span>Chapter 15</span></a>.</p>
+<p>The exogeneity assumption can be checked partly. If the IPI growth rates help to predict future export growth, exports are not exogenous. A Granger causality test from the three IPI growth rates to export growth gives <span class="math inline">\(F = 1.94\)</span> with <span class="math inline">\(p = 0.124\)</span>, so there is no evidence of feedback from past production to exports. Nevertheless, this test cannot detect feedback within the same month. Since exports include manufactured goods, a shock to manufacturing output is likely to raise exports in the same month, and the large coefficient on current exports partly reflects this. In such a case, it is better to treat exports as an endogenous variable, as in the case study in <a href="16-case-study.html" class="quarto-xref"><span>Chapter 16</span></a>.</p>
 <p>The VARX framework is the basis of several larger models. The <strong>global VAR (GVAR)</strong> of <span class="citation" data-cites="pesaran2004">Pesaran et al. (<a href="../references.html#ref-pesaran2004" role="doc-biblioref">2004</a>)</span> links country-specific models, in each of which foreign variables enter as weakly exogenous variables constructed from trade weights. <span class="citation" data-cites="chudik2016">Chudik &amp; Pesaran (<a href="../references.html#ref-chudik2016" role="doc-biblioref">2016</a>)</span> surveyed the theory and applications of GVAR models. When the number of variables is large, <span class="citation" data-cites="nicholson2017">Nicholson et al. (<a href="../references.html#ref-nicholson2017" role="doc-biblioref">2017</a>)</span> proposed penalised estimation of VARX models with structured sparsity.</p>
 </section>
 <section id="summary" class="level2" data-number="11.4">

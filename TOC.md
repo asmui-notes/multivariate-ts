@@ -109,33 +109,42 @@ Preface
 - 13.2 VECH and BEKK models
 - 13.3 Constant and dynamic conditional correlation
 
-**Chapter 14. Further Topics**
+**Chapter 14. Nonlinear Time Series Models**
 
-- 14.1 Bayesian VAR
-- 14.2 State space models and the Kalman filter
-- 14.3 Dynamic factor models
-- 14.4 Machine learning approaches
+- 14.1 Linear and nonlinear time series
+- 14.2 Testing for nonlinearity
+- 14.3 Threshold autoregressive models
+- 14.4 Smooth transition autoregressive models
+- 14.5 Markov switching models
+- 14.6 Multivariate nonlinear models
+
+**Chapter 15. Further Topics**
+
+- 15.1 Bayesian VAR
+- 15.2 State space models and the Kalman filter
+- 15.3 Dynamic factor models
+- 15.4 Machine learning approaches
 
 ## Part V: Application
 
-**Chapter 15. Case Study: Malaysian Economic Data**
+**Chapter 16. Case Study: Malaysian Economic Data**
 
-- 15.1 Research question and data
-- 15.2 Exploration and unit root tests
-- 15.3 Choosing VAR in levels, VAR in differences or VECM
-- 15.4 Model building and diagnostics
-- 15.5 Interpretation and forecasting
-- 15.6 Reporting the results
+- 16.1 Research question and data
+- 16.2 Exploration and unit root tests
+- 16.3 Choosing VAR in levels, VAR in differences or VECM
+- 16.4 Model building and diagnostics
+- 16.5 Interpretation and forecasting
+- 16.6 Reporting the results
 
 ## Part VI: Conclusion
 
-**Chapter 16. Choosing a Model for the Research Objective**
+**Chapter 17. Choosing a Model for the Research Objective**
 
-- 16.1 From the research objective to the model
-- 16.2 The wording of the objective
-- 16.3 Example research objectives for each model
-- 16.4 Common mismatches between objective and model
-- 16.5 Concluding remarks
+- 17.1 From the research objective to the model
+- 17.2 The wording of the objective
+- 17.3 Example research objectives for each model
+- 17.4 Common mismatches between objective and model
+- 17.5 Concluding remarks
 
 ## Appendices
 

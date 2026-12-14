@@ -1,6 +1,6 @@
 # Datasets {#sec-datasets}
 
-This appendix describes the data used in the book. Three datasets are official Malaysian statistics published by the Department of Statistics Malaysia (DOSM) through its open data portal, OpenDOSM. The fourth is a dataset of European stock market indices that is included with R. All the files are stored in the `data` folder of the book's repository, so that every result can be reproduced without downloading the data again.
+This appendix describes the data used in the book. Three datasets are official Malaysian statistics published by the Department of Statistics Malaysia (DOSM) through its open data portal, OpenDOSM. The other two, a dataset of European stock market indices and the Canadian lynx series, are included with R. All the files are stored in the `data` folder of the book's repository, so that every result can be reproduced without downloading the data again.
 
 Set up the R programming environment for Appendix C.
 
@@ -18,7 +18,7 @@ month_range <- function(d) format(as.Date(range(d)), "%B %Y")
 
 ## Data sources
 
-@tbl-datasets summarises the four datasets, the period that each file covers and the chapters in which it is used.
+@tbl-datasets summarises the five datasets, the period that each file covers and the chapters in which it is used.
 
 ```{r}
 #| label: tbl-datasets
@@ -29,15 +29,17 @@ data_tab <- tibble(
   Dataset = c("Industrial Production Index (IPI) by section",
               "Consumer Price Index (CPI) by division",
               "Exports and imports by SITC section",
-              "European stock market indices"),
-  Source = c("DOSM", "DOSM", "DOSM", "R package datasets"),
-  File = c("ipi_1d.csv", "cpi_2d.csv", "trade_sitc_1d.csv", "EuStockMarkets"),
-  Frequency = c("Monthly", "Monthly", "Monthly", "Daily (business days)"),
+              "European stock market indices",
+              "Canadian lynx trappings"),
+  Source = c("DOSM", "DOSM", "DOSM", "R package datasets", "R package datasets"),
+  File = c("ipi_1d.csv", "cpi_2d.csv", "trade_sitc_1d.csv", "EuStockMarkets", "lynx"),
+  Frequency = c("Monthly", "Monthly", "Monthly", "Daily (business days)", "Annual"),
   Period = c(paste(month_range(ipi$date), collapse = " to "),
              paste(month_range(cpi$date), collapse = " to "),
              paste(month_range(trade$date), collapse = " to "),
-             paste(eu_years, collapse = " to ")),
-  Chapters = c("1 to 12, 14, 15, Appendices A and B", "14, 15", "11, 15", "13")
+             paste(eu_years, collapse = " to "),
+             paste(range(time(lynx)), collapse = " to ")),
+  Chapters = c("1 to 12, 15, 16, Appendices A and B", "15, 16", "11, 14, 16", "13", "14")
 )
 knitr::kable(data_tab)
 ```
@@ -46,9 +48,11 @@ knitr::kable(data_tab)
 
 **Consumer Price Index.** The CPI measures the change in the prices of a fixed basket of consumer goods and services [@dosm2026cpi]. The file contains the overall index and the indices of the 13 divisions of the basket, with a base year of 2010. The overall index and most division indices start in `r month_range(cpi$date)[1]`. However, divisions 08, 10, 11 and 13 start in January 2003 and division 12 in January 2010, so the earlier rows of these divisions are missing. All 14 series are complete from January 2010, which covers the samples used in @sec-further and @sec-casestudy.
 
-**Exports and imports.** The trade file contains the monthly value of exports and imports in ringgit (RM), in total and for the 10 sections of the Standard International Trade Classification (SITC) [@dosm2026trade]. The values are not seasonally adjusted, so the book adjusts them with an STL decomposition before use, as described in @sec-varma and @sec-casestudy.
+**Exports and imports.** The trade file contains the monthly value of exports and imports in ringgit (RM), in total and for the 10 sections of the Standard International Trade Classification (SITC) [@dosm2026trade]. The values are not seasonally adjusted, so the book adjusts them with an STL decomposition before use, as described in @sec-varma, @sec-nonlinear and @sec-casestudy.
 
 **EuStockMarkets.** This dataset is included in the `datasets` package that comes with R. It contains the daily closing prices of four European stock market indices, the DAX (Germany), the SMI (Switzerland), the CAC (France) and the FTSE (United Kingdom), from `r eu_years[1]` to `r eu_years[2]`. Weekends and holidays are omitted, so the series is treated as regularly spaced in business days. It is used in @sec-volatility because multivariate volatility models require a long series of daily returns.
+
+**Canadian lynx.** The `lynx` dataset, also in the `datasets` package, contains the annual number of lynx trapped in the Mackenzie River district of north-west Canada from 1821 to 1934 [@campbell1977]. Its regular and asymmetric cycle has made it the classic example of a nonlinear time series, and it is used in @sec-nonlinear on the log10 scale.
 
 **Obtaining newer data.** The three DOSM files can be downloaded again from OpenDOSM with the code below. It is important to note that DOSM revises recent observations and re-estimates the seasonal factors when new data are released. Hence, a newer download will contain more months and may also give slightly different values for earlier months, so the numbers in the book will not be reproduced exactly.
 
@@ -92,7 +96,7 @@ The book uses only the seasonally adjusted index, `index_sa`, with `series == "a
 
 : Divisions of the CPI. {#tbl-cpi-divisions}
 
-**Trade file.** The file `trade_sitc_1d.csv` has the columns `date`, `section`, `exports` and `imports`, where the last two are values in RM. The column `section` takes the value `overall` for total trade and the SITC codes in @tbl-sitc for the sections. The book uses total exports in @sec-varma and @sec-casestudy, while exports of machinery and transport equipment (section 7) appear in the exercises of @sec-casestudy.
+**Trade file.** The file `trade_sitc_1d.csv` has the columns `date`, `section`, `exports` and `imports`, where the last two are values in RM. The column `section` takes the value `overall` for total trade and the SITC codes in @tbl-sitc for the sections. The book uses total exports in @sec-varma and @sec-casestudy, total exports and imports in @sec-nonlinear, while exports of machinery and transport equipment (section 7) appear in the exercises of @sec-casestudy.
 
 | Code | SITC section | Code | SITC section |
 |:--:|:--------------------------|:--:|:--------------------------|
@@ -109,12 +113,14 @@ The book uses only the seasonally adjusted index, `index_sa`, with `series == "a
 | Variable | Transformation | Sample | Chapters |
 |:----------------|:------------------------|:------------|:--:|
 | IPI growth rates (mining, manufacturing, electricity) | $100\,\Delta\log(\text{index\_sa})$ | February 2015 to November 2025, and subperiods | 1–3 |
-| IPI growth rates (mining, manufacturing, electricity) | $100\,\Delta\log(\text{index\_sa})$ | January 2021 to November 2025 | 4–7, 11, 12, 14 |
-| IPI log levels | $100\log(\text{index\_sa})$ | January 2015 to November 2025 | 8–10, 14, 15 |
-| Exports | STL seasonal adjustment of $\log(\text{exports})$, then $100\times$ the difference (Chapter 11) or the level (Chapter 15) | Same as the IPI series in each chapter | 11, 15 |
-| CPI, overall | $100\log(\text{index})$ | January 2015 to November 2025 | 15 |
-| CPI, 13 divisions | $100\,\Delta\log(\text{index})$, standardised for principal components | January 2015 to November 2025 | 14 |
+| IPI growth rates (mining, manufacturing, electricity) | $100\,\Delta\log(\text{index\_sa})$ | January 2021 to November 2025 | 4–7, 11, 12, 15 |
+| IPI log levels | $100\log(\text{index\_sa})$ | January 2015 to November 2025 | 8–10, 15, 16 |
+| Exports | STL seasonal adjustment of $\log(\text{exports})$, then $100\times$ the difference (Chapter 11) or the level (Chapter 16) | Same as the IPI series in each chapter | 11, 16 |
+| Exports and imports, three-month growth | STL seasonal adjustment of $\log$, then $100\times$ the three-month difference | April 1990 to November 2025 | 14 |
+| CPI, overall | $100\log(\text{index})$ | January 2015 to November 2025 | 16 |
+| CPI, 13 divisions | $100\,\Delta\log(\text{index})$, standardised for principal components | January 2015 to November 2025 | 15 |
 | Stock market returns | $100\,\Delta\log(\text{price})$ | 1991 to 1998 | 13 |
+| Lynx trappings | $\log_{10}$ | 1821 to 1934 | 14 |
 
 : Transformations of the data used in the book. {#tbl-transformations}
 
@@ -124,7 +130,7 @@ In addition, the months from March to June 2020 contain the sharp fall in output
 
 | Section | Textbooks | Articles, software and data |
 |:----------|:----------------|:----------------------|
-| Data sources | – | @dosm2026; @dosm2026cpi; @dosm2026trade |
+| Data sources | – | @dosm2026; @dosm2026cpi; @dosm2026trade; @campbell1977 |
 | Variable descriptions | @hyndman2021 [ch. 3] | @dosm2026; @dosm2026cpi; @dosm2026trade |
 
 ## References {.unnumbered}

@@ -324,8 +324,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/14-further-topics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
+  <a href="../chapters/14-nonlinear.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Nonlinear Time Series Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-further-topics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
   </div>
 </li>
       </ul>
@@ -341,8 +347,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/15-case-study.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
+  <a href="../chapters/16-case-study.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
   </div>
 </li>
       </ul>
@@ -358,8 +364,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/16-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
+  <a href="../chapters/17-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
   </div>
 </li>
       </ul>
@@ -569,7 +575,7 @@ Electricity   -0.314         1.317       1.673</code></pre>
 <p><span id="eq-spectral"><span class="math display">\[
 \boldsymbol{A} = \boldsymbol{V}\boldsymbol{\Lambda}\boldsymbol{V}' ,
 \tag{A.4}\]</span></span></p>
-<p>where <span class="math inline">\(\boldsymbol{\Lambda}\)</span> is the diagonal matrix of eigenvalues and the columns of <span class="math inline">\(\boldsymbol{V}\)</span> are the eigenvectors, with <span class="math inline">\(\boldsymbol{V}'\boldsymbol{V} = \I\)</span>. A symmetric matrix is positive definite if and only if all its eigenvalues are positive. The principal components in <a href="../chapters/14-further-topics.html" class="quarto-xref"><span>Chapter 14</span></a> are obtained from the spectral decomposition of a correlation matrix, where each eigenvalue is the variance explained by the corresponding component.</p>
+<p>where <span class="math inline">\(\boldsymbol{\Lambda}\)</span> is the diagonal matrix of eigenvalues and the columns of <span class="math inline">\(\boldsymbol{V}\)</span> are the eigenvectors, with <span class="math inline">\(\boldsymbol{V}'\boldsymbol{V} = \I\)</span>. A symmetric matrix is positive definite if and only if all its eigenvalues are positive. The principal components in <a href="../chapters/15-further-topics.html" class="quarto-xref"><span>Chapter 15</span></a> are obtained from the spectral decomposition of a correlation matrix, where each eigenvalue is the variance explained by the corresponding component.</p>
 <p><strong>Stability of a VAR.</strong> The most important use of eigenvalues in this book is the stability condition of <a href="../chapters/04-var.html" class="quarto-xref"><span>Chapter 4</span></a>. A VAR(1) model <span class="math inline">\(\y_t = \cons + \Phib_1\y_{t-1} + \eps_t\)</span> is stable if all eigenvalues of <span class="math inline">\(\Phib_1\)</span> have modulus less than one. This is because repeated substitution gives terms of the form <span class="math inline">\(\Phib_1^{\,h}\eps_{t-h}\)</span>, and <span class="math inline">\(\Phib_1^{\,h} \to \boldsymbol{0}\)</span> as <span class="math inline">\(h \to \infty\)</span> exactly when every eigenvalue has modulus less than one. For a VAR(<span class="math inline">\(p\)</span>) model, the same condition is applied to the companion matrix <span class="math inline">\(\boldsymbol{A}\)</span>. Furthermore, eigenvalues equal to one correspond to unit roots. In a VAR for <span class="math inline">\(k\)</span> I(1) variables with <span class="math inline">\(r\)</span> cointegrating relationships, the companion matrix has <span class="math inline">\(k - r\)</span> eigenvalues equal to one, as discussed in <a href="../chapters/10-vecm.html" class="quarto-xref"><span>Chapter 10</span></a>. The Johansen procedure itself solves an eigenvalue problem, whose eigenvalues are the squared canonical correlations between <span class="math inline">\(\Delta\y_t\)</span> and <span class="math inline">\(\y_{t-1}\)</span> after the lagged differences are removed <span class="citation" data-cites="johansen1995">(<a href="../references.html#ref-johansen1995" role="doc-biblioref">Johansen, 1995</a>)</span>.</p>
 <div class="cell">
 <details class="code-fold">

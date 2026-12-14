@@ -11,26 +11,30 @@ library(fpp3)
 library(urca)
 
 pkgs <- c("fpp3", "fable", "feasts", "vars", "urca", "strucchange", "forecast",
-          "MTS", "svars", "rmgarch", "BVAR", "KFAS")
+          "MTS", "svars", "rmgarch", "tsDyn", "MSwM", "BVAR", "KFAS")
 pkg_version <- sapply(pkgs, function(p) as.character(packageVersion(p)))
 ```
 
 | Package | Main functions used | Chapters |
 |:-----------|:------------------------------|:--------:|
 | `fpp3` (with `tsibble`, `feasts`, `fable`) | `as_tsibble()`, `features()`, `STL()`, `ACF()`, `CCF()`, `ARIMA()`, `VAR()`, `forecast()`, `accuracy()` | All |
-| `vars` | `VARselect()`, `VAR()`, `serial.test()`, `normality.test()`, `arch.test()`, `causality()`, `irf()`, `fevd()`, `predict()`, `SVAR()`, `vec2var()` | 1, 4–7, 10–12, 14, 15 |
-| `urca` | `ur.df()`, `ur.pp()`, `ur.kpss()`, `ur.ers()`, `ur.za()`, `ca.jo()`, `cajorls()`, `blrtest()` | 8–10, 15 |
+| `vars` | `VARselect()`, `VAR()`, `serial.test()`, `normality.test()`, `arch.test()`, `causality()`, `irf()`, `fevd()`, `predict()`, `SVAR()`, `vec2var()` | 1, 4–7, 10–12, 15, 16 |
+| `urca` | `ur.df()`, `ur.pp()`, `ur.kpss()`, `ur.ers()`, `ur.za()`, `ca.jo()`, `cajorls()`, `blrtest()` | 8–10, 16 |
 | `strucchange` | `Fstats()`, `sctest()` | 5 |
 | `forecast` | `dm.test()` | 7 |
 | `MTS` | `VMA()`, `VARMA()`, `Kronid()`, `Kronfit()`, `BEKK11()` | 11, 13 |
 | `svars` | `id.dc()`, `id.cvm()` | 12 |
 | `rmgarch` (with `rugarch`) | `ugarchspec()`, `multispec()`, `dccspec()`, `dccfit()`, `rcor()`, `DCCtest()` | 13 |
-| `BVAR` | `bv_minnesota()`, `bv_priors()`, `bvar()` | 14 |
-| `KFAS` | `SSModel()`, `SSMtrend()`, `fitSSM()`, `KFS()` | 14 |
+| `tsDyn` | `setar()`, `lstar()`, `linear()`, `setarTest()`, `TVAR()`, `TVAR.LRtest()` | 14 |
+| `MSwM` | `msmFit()` | 14 |
+| `tseries` | `bds.test()`, `terasvirta.test()` | 14 |
+| `TSA` | `Keenan.test()`, `Tsay.test()` | 14 |
+| `BVAR` | `bv_minnesota()`, `bv_priors()`, `bvar()` | 15 |
+| `KFAS` | `SSModel()`, `SSMtrend()`, `fitSSM()`, `KFS()` | 15 |
 
 : Packages used in the book, the main functions used from each, and the chapters in which they appear. {#tbl-packages}
 
-The book was rendered with R `r paste(R.version$major, R.version$minor, sep = ".")` and the package versions `fpp3` `r pkg_version["fpp3"]`, `fable` `r pkg_version["fable"]`, `vars` `r pkg_version["vars"]`, `urca` `r pkg_version["urca"]`, `MTS` `r pkg_version["MTS"]`, `svars` `r pkg_version["svars"]`, `rmgarch` `r pkg_version["rmgarch"]`, `BVAR` `r pkg_version["BVAR"]` and `KFAS` `r pkg_version["KFAS"]`. Results may differ slightly with other versions, particularly for methods that use random numbers or numerical optimisation.
+The book was rendered with R `r paste(R.version$major, R.version$minor, sep = ".")` and the package versions `fpp3` `r pkg_version["fpp3"]`, `fable` `r pkg_version["fable"]`, `vars` `r pkg_version["vars"]`, `urca` `r pkg_version["urca"]`, `MTS` `r pkg_version["MTS"]`, `svars` `r pkg_version["svars"]`, `rmgarch` `r pkg_version["rmgarch"]`, `tsDyn` `r pkg_version["tsDyn"]`, `MSwM` `r pkg_version["MSwM"]`, `BVAR` `r pkg_version["BVAR"]` and `KFAS` `r pkg_version["KFAS"]`. Results may differ slightly with other versions, particularly for methods that use random numbers or numerical optimisation.
 
 ## fable and fpp3
 
@@ -138,7 +142,7 @@ These are the same tests that were applied in @sec-unitroots and @sec-cointegrat
 
 ## tsDyn and rmgarch
 
-**tsDyn.** The `tsDyn` package of @pkg-tsdyn estimates linear and nonlinear time series models with regime switching. For multivariate data, it provides `lineVar()` and `VECM()` for linear VAR and VECM models, and `TVAR()` and `TVECM()` for threshold models. In a threshold VECM, the speed of adjustment towards the long-run relationship depends on whether the deviation from equilibrium is small or large. This is relevant, for example, when transaction costs prevent prices from adjusting until the difference between them exceeds a certain level. @stigler2020 gave a tutorial on threshold cointegration with `tsDyn`. The package is not used in the chapters of this book, so the code below is shown but not run.
+**tsDyn.** The `tsDyn` package of @pkg-tsdyn estimates linear and nonlinear time series models with regime switching. For multivariate data, it provides `lineVar()` and `VECM()` for linear VAR and VECM models, and `TVAR()` and `TVECM()` for threshold models. In a threshold VECM, the speed of adjustment towards the long-run relationship depends on whether the deviation from equilibrium is small or large. This is relevant, for example, when transaction costs prevent prices from adjusting until the difference between them exceeds a certain level. @stigler2020 gave a tutorial on threshold cointegration with `tsDyn`. The package is used in @sec-nonlinear for the SETAR, LSTAR and threshold VAR models. Its VECM and threshold VECM functions are not used in the chapters, so the code below is shown but not run.
 
 ```{r}
 #| label: tsdyn
@@ -183,7 +187,7 @@ The same author has developed the newer `tsmarch` package [@pkg-tsmarch], which 
 |:----------|:----------------|:----------------------|
 | fable and fpp3 | @hyndman2021 | @pkg-fable; @pkg-feasts; @pkg-fpp3 |
 | vars and urca | @pfaff2008book | @pfaff2008; @pkg-vars; @pkg-urca |
-| tsDyn and rmgarch | @tsay2014 [ch. 7] | @stigler2020; @pkg-tsdyn; @pkg-rmgarch; @pkg-tsmarch |
+| tsDyn and rmgarch | @tsay2014 [ch. 7] | @stigler2020; @pkg-tsdyn; @pkg-mswm; @pkg-tseries; @pkg-tsa; @pkg-rmgarch; @pkg-tsmarch |
 
 ## References {.unnumbered}
 

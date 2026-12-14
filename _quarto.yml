@@ -30,13 +30,14 @@ book:
         - chapters/11-varma-varx.qmd
         - chapters/12-svar.qmd
         - chapters/13-volatility.qmd
-        - chapters/14-further-topics.qmd
+        - chapters/14-nonlinear.qmd
+        - chapters/15-further-topics.qmd
     - part: "Application"
       chapters:
-        - chapters/15-case-study.qmd
+        - chapters/16-case-study.qmd
     - part: "Conclusion"
       chapters:
-        - chapters/16-conclusion.qmd
+        - chapters/17-conclusion.qmd
     - references.qmd
   appendices:
     - appendices/appendix-matrix.qmd

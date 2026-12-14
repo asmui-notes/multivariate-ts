@@ -4,7 +4,7 @@
 
 This chapter brings the methods of the book together in a single analysis of Malaysian data. It follows the steps that a researcher would take in practice, from the research question to the written report. The emphasis is on the decisions that must be made along the way, especially the choice between a VAR in levels, a VAR in differences and a VECM, and on how to report results honestly when the evidence is mixed.
 
-Set up the R programming environment for Chapter 15.
+Set up the R programming environment for Chapter 16.
 
 ```{r}
 #| label: setup

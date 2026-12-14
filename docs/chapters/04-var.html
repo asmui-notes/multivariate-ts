@@ -324,8 +324,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/14-further-topics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
+  <a href="../chapters/14-nonlinear.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Nonlinear Time Series Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-further-topics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
   </div>
 </li>
       </ul>
@@ -341,8 +347,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/15-case-study.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
+  <a href="../chapters/16-case-study.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
   </div>
 </li>
       </ul>
@@ -358,8 +364,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/16-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
+  <a href="../chapters/17-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
   </div>
 </li>
       </ul>
@@ -892,7 +898,7 @@ Table&nbsp;4.2: Number of coefficients, k(kp + 1), in a VAR(p) model with a cons
 <p>When there are too many parameters relative to the sample size, the estimates are imprecise and the forecasts become poor. This is the reason why most applied VAR models are small. For example, <span class="citation" data-cites="stock2001">Stock &amp; Watson (<a href="../references.html#ref-stock2001" role="doc-biblioref">2001</a>)</span> used three variables, while <span class="citation" data-cites="hou2023">Hou et al. (<a href="../references.html#ref-hou2023" role="doc-biblioref">2023</a>)</span> used a VAR of a few weather variables to forecast reference evapotranspiration in Penang. Several remedies are available for larger systems:</p>
 <ul>
 <li>choose the lag order with an information criterion and impose zero restrictions on the coefficients (<a href="05-estimation.html" class="quarto-xref"><span>Chapter 5</span></a>);</li>
-<li>shrink the coefficients towards a simple model with a Bayesian prior (<a href="14-further-topics.html" class="quarto-xref"><span>Chapter 14</span></a>);</li>
+<li>shrink the coefficients towards a simple model with a Bayesian prior (<a href="15-further-topics.html" class="quarto-xref"><span>Chapter 15</span></a>);</li>
 <li>use regularised estimation, such as the lasso. <span class="citation" data-cites="basu2015">Basu &amp; Michailidis (<a href="../references.html#ref-basu2015" role="doc-biblioref">2015</a>)</span> showed that <span class="math inline">\(\ell_1\)</span>-regularised estimates of a sparse VAR are consistent even when the number of parameters is large relative to <span class="math inline">\(T\)</span>, provided that the process is stable. <span class="citation" data-cites="krampe2023">Krampe et al. (<a href="../references.html#ref-krampe2023" role="doc-biblioref">2023</a>)</span> developed inference on impulse responses for such sparse models, while <span class="citation" data-cites="barigozzi2024">Barigozzi et al. (<a href="../references.html#ref-barigozzi2024" role="doc-biblioref">2024</a>)</span> combined common factors with a sparse VAR for the remaining dependence between the series.</li>
 </ul>
 </section>

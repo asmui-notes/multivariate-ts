@@ -324,8 +324,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/14-further-topics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
+  <a href="../chapters/14-nonlinear.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Nonlinear Time Series Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-further-topics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
   </div>
 </li>
       </ul>
@@ -341,8 +347,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/15-case-study.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
+  <a href="../chapters/16-case-study.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
   </div>
 </li>
       </ul>
@@ -358,8 +364,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/16-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
+  <a href="../chapters/17-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
   </div>
 </li>
       </ul>
@@ -467,7 +473,7 @@ window.Quarto = {
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(urca)</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>pkgs <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"fpp3"</span>, <span class="st">"fable"</span>, <span class="st">"feasts"</span>, <span class="st">"vars"</span>, <span class="st">"urca"</span>, <span class="st">"strucchange"</span>, <span class="st">"forecast"</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>          <span class="st">"MTS"</span>, <span class="st">"svars"</span>, <span class="st">"rmgarch"</span>, <span class="st">"BVAR"</span>, <span class="st">"KFAS"</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>          <span class="st">"MTS"</span>, <span class="st">"svars"</span>, <span class="st">"rmgarch"</span>, <span class="st">"tsDyn"</span>, <span class="st">"MSwM"</span>, <span class="st">"BVAR"</span>, <span class="st">"KFAS"</span>)</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>pkg_version <span class="ot">&lt;-</span> <span class="fu">sapply</span>(pkgs, <span class="cf">function</span>(p) <span class="fu">as.character</span>(<span class="fu">packageVersion</span>(p)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 </div>
@@ -499,12 +505,12 @@ Table&nbsp;B.1: Packages used in the book, the main functions used from each, an
 <tr class="even">
 <td style="text-align: left;"><code>vars</code></td>
 <td style="text-align: left;"><code>VARselect()</code>, <code>VAR()</code>, <code>serial.test()</code>, <code>normality.test()</code>, <code>arch.test()</code>, <code>causality()</code>, <code>irf()</code>, <code>fevd()</code>, <code>predict()</code>, <code>SVAR()</code>, <code>vec2var()</code></td>
-<td style="text-align: center;">1, 4–7, 10–12, 14, 15</td>
+<td style="text-align: center;">1, 4–7, 10–12, 15, 16</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>urca</code></td>
 <td style="text-align: left;"><code>ur.df()</code>, <code>ur.pp()</code>, <code>ur.kpss()</code>, <code>ur.ers()</code>, <code>ur.za()</code>, <code>ca.jo()</code>, <code>cajorls()</code>, <code>blrtest()</code></td>
-<td style="text-align: center;">8–10, 15</td>
+<td style="text-align: center;">8–10, 16</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>strucchange</code></td>
@@ -532,21 +538,41 @@ Table&nbsp;B.1: Packages used in the book, the main functions used from each, an
 <td style="text-align: center;">13</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"><code>tsDyn</code></td>
+<td style="text-align: left;"><code>setar()</code>, <code>lstar()</code>, <code>linear()</code>, <code>setarTest()</code>, <code>TVAR()</code>, <code>TVAR.LRtest()</code></td>
+<td style="text-align: center;">14</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>MSwM</code></td>
+<td style="text-align: left;"><code>msmFit()</code></td>
+<td style="text-align: center;">14</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>tseries</code></td>
+<td style="text-align: left;"><code>bds.test()</code>, <code>terasvirta.test()</code></td>
+<td style="text-align: center;">14</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>TSA</code></td>
+<td style="text-align: left;"><code>Keenan.test()</code>, <code>Tsay.test()</code></td>
+<td style="text-align: center;">14</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;"><code>BVAR</code></td>
 <td style="text-align: left;"><code>bv_minnesota()</code>, <code>bv_priors()</code>, <code>bvar()</code></td>
-<td style="text-align: center;">14</td>
+<td style="text-align: center;">15</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>KFAS</code></td>
 <td style="text-align: left;"><code>SSModel()</code>, <code>SSMtrend()</code>, <code>fitSSM()</code>, <code>KFS()</code></td>
-<td style="text-align: center;">14</td>
+<td style="text-align: center;">15</td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>The book was rendered with R 4.5.1 and the package versions <code>fpp3</code> 1.0.3, <code>fable</code> 0.5.0, <code>vars</code> 1.6.1, <code>urca</code> 1.3.4, <code>MTS</code> 1.2.1, <code>svars</code> 1.3.12, <code>rmgarch</code> 1.4.3, <code>BVAR</code> 1.0.5 and <code>KFAS</code> 1.6.0. Results may differ slightly with other versions, particularly for methods that use random numbers or numerical optimisation.</p>
+<p>The book was rendered with R 4.5.1 and the package versions <code>fpp3</code> 1.0.3, <code>fable</code> 0.5.0, <code>vars</code> 1.6.1, <code>urca</code> 1.3.4, <code>MTS</code> 1.2.1, <code>svars</code> 1.3.12, <code>rmgarch</code> 1.4.3, <code>tsDyn</code> 11.0.7, <code>MSwM</code> 1.5, <code>BVAR</code> 1.0.5 and <code>KFAS</code> 1.6.0. Results may differ slightly with other versions, particularly for methods that use random numbers or numerical optimisation.</p>
 <section id="fable-and-fpp3" class="level2" data-number="B.1">
 <h2 data-number="B.1" class="anchored" data-anchor-id="fable-and-fpp3"><span class="header-section-number">B.1</span> fable and fpp3</h2>
 <p>The <code>fpp3</code> package loads the packages that accompany <span class="citation" data-cites="hyndman2021">R. J. Hyndman &amp; Athanasopoulos (<a href="../references.html#ref-hyndman2021" role="doc-biblioref">2021</a>)</span>. These include <code>tsibble</code> for storing time series, <code>feasts</code> for graphics and features, <code>fable</code> for models and forecasts, and the <code>tidyverse</code> packages <code>dplyr</code>, <code>tidyr</code> and <code>ggplot2</code> for data handling and plots <span class="citation" data-cites="pkg-fpp3 pkg-feasts pkg-fable">(<a href="../references.html#ref-pkg-fpp3" role="doc-biblioref">R. Hyndman, 2026</a>; <a href="../references.html#ref-pkg-feasts" role="doc-biblioref">O’Hara-Wild et al., 2026b</a>, <a href="../references.html#ref-pkg-fable" role="doc-biblioref">2026a</a>)</span>.</p>
@@ -735,7 +761,7 @@ r &lt;= 1 |      3.16  6.50  8.18 11.65</code></pre>
 </section>
 <section id="tsdyn-and-rmgarch" class="level2" data-number="B.3">
 <h2 data-number="B.3" class="anchored" data-anchor-id="tsdyn-and-rmgarch"><span class="header-section-number">B.3</span> tsDyn and rmgarch</h2>
-<p><strong>tsDyn.</strong> The <code>tsDyn</code> package of <span class="citation" data-cites="pkg-tsdyn">Di Narzo &amp; Stigler (<a href="../references.html#ref-pkg-tsdyn" role="doc-biblioref">2026</a>)</span> estimates linear and nonlinear time series models with regime switching. For multivariate data, it provides <code>lineVar()</code> and <code>VECM()</code> for linear VAR and VECM models, and <code>TVAR()</code> and <code>TVECM()</code> for threshold models. In a threshold VECM, the speed of adjustment towards the long-run relationship depends on whether the deviation from equilibrium is small or large. This is relevant, for example, when transaction costs prevent prices from adjusting until the difference between them exceeds a certain level. <span class="citation" data-cites="stigler2020">Stigler (<a href="../references.html#ref-stigler2020" role="doc-biblioref">2020</a>)</span> gave a tutorial on threshold cointegration with <code>tsDyn</code>. The package is not used in the chapters of this book, so the code below is shown but not run.</p>
+<p><strong>tsDyn.</strong> The <code>tsDyn</code> package of <span class="citation" data-cites="pkg-tsdyn">Di Narzo &amp; Stigler (<a href="../references.html#ref-pkg-tsdyn" role="doc-biblioref">2026</a>)</span> estimates linear and nonlinear time series models with regime switching. For multivariate data, it provides <code>lineVar()</code> and <code>VECM()</code> for linear VAR and VECM models, and <code>TVAR()</code> and <code>TVECM()</code> for threshold models. In a threshold VECM, the speed of adjustment towards the long-run relationship depends on whether the deviation from equilibrium is small or large. This is relevant, for example, when transaction costs prevent prices from adjusting until the difference between them exceeds a certain level. <span class="citation" data-cites="stigler2020">Stigler (<a href="../references.html#ref-stigler2020" role="doc-biblioref">2020</a>)</span> gave a tutorial on threshold cointegration with <code>tsDyn</code>. The package is used in <a href="../chapters/14-nonlinear.html" class="quarto-xref"><span>Chapter 14</span></a> for the SETAR, LSTAR and threshold VAR models. Its VECM and threshold VECM functions are not used in the chapters, so the code below is shown but not run.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -799,7 +825,7 @@ r &lt;= 1 |      3.16  6.50  8.18 11.65</code></pre>
 <tr class="odd">
 <td style="text-align: left;">tsDyn and rmgarch</td>
 <td style="text-align: left;"><span class="citation" data-cites="tsay2014">Tsay (<a href="../references.html#ref-tsay2014" role="doc-biblioref">2014</a>, ch.&nbsp;7)</span></td>
-<td style="text-align: left;"><span class="citation" data-cites="stigler2020">Stigler (<a href="../references.html#ref-stigler2020" role="doc-biblioref">2020</a>)</span>; <span class="citation" data-cites="pkg-tsdyn">Di Narzo &amp; Stigler (<a href="../references.html#ref-pkg-tsdyn" role="doc-biblioref">2026</a>)</span>; <span class="citation" data-cites="pkg-rmgarch">Galanos (<a href="../references.html#ref-pkg-rmgarch" role="doc-biblioref">2026a</a>)</span>; <span class="citation" data-cites="pkg-tsmarch">Galanos (<a href="../references.html#ref-pkg-tsmarch" role="doc-biblioref">2026b</a>)</span></td>
+<td style="text-align: left;"><span class="citation" data-cites="stigler2020">Stigler (<a href="../references.html#ref-stigler2020" role="doc-biblioref">2020</a>)</span>; <span class="citation" data-cites="pkg-tsdyn">Di Narzo &amp; Stigler (<a href="../references.html#ref-pkg-tsdyn" role="doc-biblioref">2026</a>)</span>; <span class="citation" data-cites="pkg-mswm">Sanchez-Espigares &amp; Lopez-Moreno (<a href="../references.html#ref-pkg-mswm" role="doc-biblioref">2021</a>)</span>; <span class="citation" data-cites="pkg-tseries">Trapletti &amp; Hornik (<a href="../references.html#ref-pkg-tseries" role="doc-biblioref">2026</a>)</span>; <span class="citation" data-cites="pkg-tsa">Chan &amp; Ripley (<a href="../references.html#ref-pkg-tsa" role="doc-biblioref">2022</a>)</span>; <span class="citation" data-cites="pkg-rmgarch">Galanos (<a href="../references.html#ref-pkg-rmgarch" role="doc-biblioref">2026a</a>)</span>; <span class="citation" data-cites="pkg-tsmarch">Galanos (<a href="../references.html#ref-pkg-tsmarch" role="doc-biblioref">2026b</a>)</span></td>
 </tr>
 </tbody>
 </table>
@@ -808,7 +834,10 @@ r &lt;= 1 |      3.16  6.50  8.18 11.65</code></pre>
 <h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
 <div id="chapter-refs" class="references csl-bib-body hanging-indent" role="list">
 <div class="csl-entry" role="listitem">
-Di Narzo, A. F., &amp; Stigler, M. (2026). <em><span class="nocase">tsDyn</span>: Nonlinear time series models with regime switching</em> (Version 11.0.6) [Computer software]. <a href="https://CRAN.R-project.org/package=tsDyn">https://CRAN.R-project.org/package=tsDyn</a>
+Chan, K.-S., &amp; Ripley, B. (2022). <em><span>TSA</span>: Time series analysis</em> (Version 1.3.1) [Computer software]. <a href="https://CRAN.R-project.org/package=TSA">https://CRAN.R-project.org/package=TSA</a>
+</div>
+<div class="csl-entry" role="listitem">
+Di Narzo, A. F., &amp; Stigler, M. (2026). <em><span class="nocase">tsDyn</span>: Nonlinear time series models with regime switching</em> (Version 11.0.7) [Computer software]. <a href="https://CRAN.R-project.org/package=tsDyn">https://CRAN.R-project.org/package=tsDyn</a>
 </div>
 <div class="csl-entry" role="listitem">
 Galanos, A. (2026a). <em><span class="nocase">rmgarch</span>: Multivariate <span>GARCH</span> models</em> (Version 1.4-3) [Computer software]. <a href="https://CRAN.R-project.org/package=rmgarch">https://CRAN.R-project.org/package=rmgarch</a>
@@ -841,7 +870,13 @@ Pfaff, B. (2024a). <em><span class="nocase">urca</span>: Unit root and cointegra
 Pfaff, B. (2024b). <em><span class="nocase">vars</span>: <span>VAR</span> modelling</em> (Version 1.6-1) [Computer software]. <a href="https://CRAN.R-project.org/package=vars">https://CRAN.R-project.org/package=vars</a>
 </div>
 <div class="csl-entry" role="listitem">
+Sanchez-Espigares, J. A., &amp; Lopez-Moreno, A. (2021). <em><span>MSwM</span>: Fitting <span>Markov</span> switching models</em> (Version 1.5) [Computer software]. <a href="https://CRAN.R-project.org/package=MSwM">https://CRAN.R-project.org/package=MSwM</a>
+</div>
+<div class="csl-entry" role="listitem">
 Stigler, M. (2020). Nonlinear time series in <span>R</span>: Threshold cointegration with tsDyn. In H. D. Vinod &amp; C. R. Rao (Eds.), <em>Conceptual econometrics using <span>R</span></em> (pp. 229–264). Elsevier. <a href="https://doi.org/10.1016/bs.host.2019.01.008">https://doi.org/10.1016/bs.host.2019.01.008</a>
+</div>
+<div class="csl-entry" role="listitem">
+Trapletti, A., &amp; Hornik, K. (2026). <em>Tseries: Time series analysis and computational finance</em> (Version 0.10-63) [Computer software]. <a href="https://CRAN.R-project.org/package=tseries">https://CRAN.R-project.org/package=tseries</a>
 </div>
 <div class="csl-entry" role="listitem">
 Tsay, R. S. (2014). <em>Multivariate time series analysis: With <span>R</span> and financial applications</em>. Wiley.
@@ -850,8 +885,11 @@ Tsay, R. S. (2014). <em>Multivariate time series analysis: With <span>R</span> a
 
 
 <div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" data-line-spacing="2" role="list" style="display: none">
+<div id="ref-pkg-tsa" class="csl-entry" role="listitem">
+Chan, K.-S., &amp; Ripley, B. (2022). <em><span>TSA</span>: Time series analysis</em> (Version 1.3.1) [Computer software]. <a href="https://CRAN.R-project.org/package=TSA">https://CRAN.R-project.org/package=TSA</a>
+</div>
 <div id="ref-pkg-tsdyn" class="csl-entry" role="listitem">
-Di Narzo, A. F., &amp; Stigler, M. (2026). <em><span class="nocase">tsDyn</span>: Nonlinear time series models with regime switching</em> (Version 11.0.6) [Computer software]. <a href="https://CRAN.R-project.org/package=tsDyn">https://CRAN.R-project.org/package=tsDyn</a>
+Di Narzo, A. F., &amp; Stigler, M. (2026). <em><span class="nocase">tsDyn</span>: Nonlinear time series models with regime switching</em> (Version 11.0.7) [Computer software]. <a href="https://CRAN.R-project.org/package=tsDyn">https://CRAN.R-project.org/package=tsDyn</a>
 </div>
 <div id="ref-pkg-rmgarch" class="csl-entry" role="listitem">
 Galanos, A. (2026a). <em><span class="nocase">rmgarch</span>: Multivariate <span>GARCH</span> models</em> (Version 1.4-3) [Computer software]. <a href="https://CRAN.R-project.org/package=rmgarch">https://CRAN.R-project.org/package=rmgarch</a>
@@ -883,8 +921,14 @@ Pfaff, B. (2024a). <em><span class="nocase">urca</span>: Unit root and cointegra
 <div id="ref-pkg-vars" class="csl-entry" role="listitem">
 Pfaff, B. (2024b). <em><span class="nocase">vars</span>: <span>VAR</span> modelling</em> (Version 1.6-1) [Computer software]. <a href="https://CRAN.R-project.org/package=vars">https://CRAN.R-project.org/package=vars</a>
 </div>
+<div id="ref-pkg-mswm" class="csl-entry" role="listitem">
+Sanchez-Espigares, J. A., &amp; Lopez-Moreno, A. (2021). <em><span>MSwM</span>: Fitting <span>Markov</span> switching models</em> (Version 1.5) [Computer software]. <a href="https://CRAN.R-project.org/package=MSwM">https://CRAN.R-project.org/package=MSwM</a>
+</div>
 <div id="ref-stigler2020" class="csl-entry" role="listitem">
 Stigler, M. (2020). Nonlinear time series in <span>R</span>: Threshold cointegration with tsDyn. In H. D. Vinod &amp; C. R. Rao (Eds.), <em>Conceptual econometrics using <span>R</span></em> (pp. 229–264). Elsevier. <a href="https://doi.org/10.1016/bs.host.2019.01.008">https://doi.org/10.1016/bs.host.2019.01.008</a>
+</div>
+<div id="ref-pkg-tseries" class="csl-entry" role="listitem">
+Trapletti, A., &amp; Hornik, K. (2026). <em>Tseries: Time series analysis and computational finance</em> (Version 0.10-63) [Computer software]. <a href="https://CRAN.R-project.org/package=tseries">https://CRAN.R-project.org/package=tseries</a>
 </div>
 <div id="ref-tsay2014" class="csl-entry" role="listitem">
 Tsay, R. S. (2014). <em>Multivariate time series analysis: With <span>R</span> and financial applications</em>. Wiley.

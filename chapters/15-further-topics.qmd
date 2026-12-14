@@ -4,7 +4,7 @@
 
 The previous chapters covered the core models of multivariate time series analysis. This chapter introduces four further topics that extend them in different directions. Bayesian VAR models deal with the large number of parameters in a VAR. State space models and the Kalman filter provide a general framework that includes many of the earlier models and handles missing data naturally. Dynamic factor models summarise many series by a few common factors. Finally, machine learning methods offer flexible alternatives for forecasting. Each topic deserves a book of its own, so the aim here is to explain the main idea and give one worked example.
 
-Set up the R programming environment for Chapter 14.
+Set up the R programming environment for Chapter 15.
 
 ```{r}
 #| label: setup

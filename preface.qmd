@@ -9,9 +9,9 @@ This book introduces the analysis and forecasting of several related time series
 -   **Foundations** (Chapters 1–3)
 -   **Vector Autoregressive Models** (Chapters 4–7)
 -   **Non-Stationary Series and Long-Run Relationships** (Chapters 8–10)
--   **Extensions** (Chapters 11–14)
--   **Application** (Chapter 15)
--   **Conclusion** (Chapter 16)
+-   **Extensions** (Chapters 11–15)
+-   **Application** (Chapter 16)
+-   **Conclusion** (Chapter 17)
 
 ## Software and data {.unnumbered}
 

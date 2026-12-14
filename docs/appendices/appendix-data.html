@@ -323,8 +323,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/14-further-topics.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
+  <a href="../chapters/14-nonlinear.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Nonlinear Time Series Models</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-further-topics.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Further Topics</span></span></a>
   </div>
 </li>
       </ul>
@@ -340,8 +346,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/15-case-study.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
+  <a href="../chapters/16-case-study.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Case Study: Malaysian Economic Data</span></span></a>
   </div>
 </li>
       </ul>
@@ -357,8 +363,8 @@ window.Quarto = {
       <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../chapters/16-conclusion.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
+  <a href="../chapters/17-conclusion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Choosing a Model for the Research Objective</span></span></a>
   </div>
 </li>
       </ul>
@@ -437,7 +443,7 @@ window.Quarto = {
 </header>
 
 
-<p>This appendix describes the data used in the book. Three datasets are official Malaysian statistics published by the Department of Statistics Malaysia (DOSM) through its open data portal, OpenDOSM. The fourth is a dataset of European stock market indices that is included with R. All the files are stored in the <code>data</code> folder of the book’s repository, so that every result can be reproduced without downloading the data again.</p>
+<p>This appendix describes the data used in the book. Three datasets are official Malaysian statistics published by the Department of Statistics Malaysia (DOSM) through its open data portal, OpenDOSM. The other two, a dataset of European stock market indices and the Canadian lynx series, are included with R. All the files are stored in the <code>data</code> folder of the book’s repository, so that every result can be reproduced without downloading the data again.</p>
 <p>Set up the R programming environment for Appendix C.</p>
 <div class="cell">
 <details class="code-fold">
@@ -453,7 +459,7 @@ window.Quarto = {
 </div>
 <section id="data-sources" class="level2" data-number="C.1">
 <h2 data-number="C.1" class="anchored" data-anchor-id="data-sources"><span class="header-section-number">C.1</span> Data sources</h2>
-<p><a href="#tbl-datasets" class="quarto-xref">Table&nbsp;<span>C.1</span></a> summarises the four datasets, the period that each file covers and the chapters in which it is used.</p>
+<p><a href="#tbl-datasets" class="quarto-xref">Table&nbsp;<span>C.1</span></a> summarises the five datasets, the period that each file covers and the chapters in which it is used.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -462,17 +468,19 @@ window.Quarto = {
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">Dataset =</span> <span class="fu">c</span>(<span class="st">"Industrial Production Index (IPI) by section"</span>,</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>              <span class="st">"Consumer Price Index (CPI) by division"</span>,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>              <span class="st">"Exports and imports by SITC section"</span>,</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>              <span class="st">"European stock market indices"</span>),</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">Source =</span> <span class="fu">c</span>(<span class="st">"DOSM"</span>, <span class="st">"DOSM"</span>, <span class="st">"DOSM"</span>, <span class="st">"R package datasets"</span>),</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">File =</span> <span class="fu">c</span>(<span class="st">"ipi_1d.csv"</span>, <span class="st">"cpi_2d.csv"</span>, <span class="st">"trade_sitc_1d.csv"</span>, <span class="st">"EuStockMarkets"</span>),</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">Frequency =</span> <span class="fu">c</span>(<span class="st">"Monthly"</span>, <span class="st">"Monthly"</span>, <span class="st">"Monthly"</span>, <span class="st">"Daily (business days)"</span>),</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">Period =</span> <span class="fu">c</span>(<span class="fu">paste</span>(<span class="fu">month_range</span>(ipi<span class="sc">$</span>date), <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(<span class="fu">month_range</span>(cpi<span class="sc">$</span>date), <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(<span class="fu">month_range</span>(trade<span class="sc">$</span>date), <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(eu_years, <span class="at">collapse =</span> <span class="st">" to "</span>)),</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">Chapters =</span> <span class="fu">c</span>(<span class="st">"1 to 12, 14, 15, Appendices A and B"</span>, <span class="st">"14, 15"</span>, <span class="st">"11, 15"</span>, <span class="st">"13"</span>)</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(data_tab)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>              <span class="st">"European stock market indices"</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>              <span class="st">"Canadian lynx trappings"</span>),</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">Source =</span> <span class="fu">c</span>(<span class="st">"DOSM"</span>, <span class="st">"DOSM"</span>, <span class="st">"DOSM"</span>, <span class="st">"R package datasets"</span>, <span class="st">"R package datasets"</span>),</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">File =</span> <span class="fu">c</span>(<span class="st">"ipi_1d.csv"</span>, <span class="st">"cpi_2d.csv"</span>, <span class="st">"trade_sitc_1d.csv"</span>, <span class="st">"EuStockMarkets"</span>, <span class="st">"lynx"</span>),</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">Frequency =</span> <span class="fu">c</span>(<span class="st">"Monthly"</span>, <span class="st">"Monthly"</span>, <span class="st">"Monthly"</span>, <span class="st">"Daily (business days)"</span>, <span class="st">"Annual"</span>),</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">Period =</span> <span class="fu">c</span>(<span class="fu">paste</span>(<span class="fu">month_range</span>(ipi<span class="sc">$</span>date), <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(<span class="fu">month_range</span>(cpi<span class="sc">$</span>date), <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(<span class="fu">month_range</span>(trade<span class="sc">$</span>date), <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(eu_years, <span class="at">collapse =</span> <span class="st">" to "</span>),</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(<span class="fu">range</span>(<span class="fu">time</span>(lynx)), <span class="at">collapse =</span> <span class="st">" to "</span>)),</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">Chapters =</span> <span class="fu">c</span>(<span class="st">"1 to 12, 15, 16, Appendices A and B"</span>, <span class="st">"15, 16"</span>, <span class="st">"11, 14, 16"</span>, <span class="st">"13"</span>, <span class="st">"14"</span>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(data_tab)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 <div id="tbl-datasets" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -507,7 +515,7 @@ Table&nbsp;C.1: Datasets used in the book. The CPI and trade files contain longe
 <td style="text-align: left;">ipi_1d.csv</td>
 <td style="text-align: left;">Monthly</td>
 <td style="text-align: left;">January 2015 to November 2025</td>
-<td style="text-align: left;">1 to 12, 14, 15, Appendices A and B</td>
+<td style="text-align: left;">1 to 12, 15, 16, Appendices A and B</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Consumer Price Index (CPI) by division</td>
@@ -515,7 +523,7 @@ Table&nbsp;C.1: Datasets used in the book. The CPI and trade files contain longe
 <td style="text-align: left;">cpi_2d.csv</td>
 <td style="text-align: left;">Monthly</td>
 <td style="text-align: left;">January 1980 to October 2026</td>
-<td style="text-align: left;">14, 15</td>
+<td style="text-align: left;">15, 16</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Exports and imports by SITC section</td>
@@ -523,7 +531,7 @@ Table&nbsp;C.1: Datasets used in the book. The CPI and trade files contain longe
 <td style="text-align: left;">trade_sitc_1d.csv</td>
 <td style="text-align: left;">Monthly</td>
 <td style="text-align: left;">January 1990 to October 2026</td>
-<td style="text-align: left;">11, 15</td>
+<td style="text-align: left;">11, 14, 16</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">European stock market indices</td>
@@ -533,6 +541,14 @@ Table&nbsp;C.1: Datasets used in the book. The CPI and trade files contain longe
 <td style="text-align: left;">1991 to 1998</td>
 <td style="text-align: left;">13</td>
 </tr>
+<tr class="odd">
+<td style="text-align: left;">Canadian lynx trappings</td>
+<td style="text-align: left;">R package datasets</td>
+<td style="text-align: left;">lynx</td>
+<td style="text-align: left;">Annual</td>
+<td style="text-align: left;">1821 to 1934</td>
+<td style="text-align: left;">14</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -541,9 +557,10 @@ Table&nbsp;C.1: Datasets used in the book. The CPI and trade files contain longe
 </div>
 </div>
 <p><strong>Industrial Production Index.</strong> The IPI measures the volume of output of the industrial sector, and it is the main data set of the book <span class="citation" data-cites="dosm2026">(<a href="../references.html#ref-dosm2026" role="doc-biblioref">Department of Statistics Malaysia, 2026b</a>)</span>. The file contains the index for three sections of the industrial sector, mining, manufacturing and electricity, from January 2015 to November 2025. The index has a base year of 2015, so the average value in 2015 is 100. DOSM publishes the index both without and with seasonal adjustment, together with month-on-month and year-on-year growth rates.</p>
-<p><strong>Consumer Price Index.</strong> The CPI measures the change in the prices of a fixed basket of consumer goods and services <span class="citation" data-cites="dosm2026cpi">(<a href="../references.html#ref-dosm2026cpi" role="doc-biblioref">Department of Statistics Malaysia, 2026a</a>)</span>. The file contains the overall index and the indices of the 13 divisions of the basket, with a base year of 2010. The overall index and most division indices start in January 1980. However, divisions 08, 10, 11 and 13 start in January 2003 and division 12 in January 2010, so the earlier rows of these divisions are missing. All 14 series are complete from January 2010, which covers the samples used in <a href="../chapters/14-further-topics.html" class="quarto-xref"><span>Chapter 14</span></a> and <a href="../chapters/15-case-study.html" class="quarto-xref"><span>Chapter 15</span></a>.</p>
-<p><strong>Exports and imports.</strong> The trade file contains the monthly value of exports and imports in ringgit (RM), in total and for the 10 sections of the Standard International Trade Classification (SITC) <span class="citation" data-cites="dosm2026trade">(<a href="../references.html#ref-dosm2026trade" role="doc-biblioref">Department of Statistics Malaysia, 2026c</a>)</span>. The values are not seasonally adjusted, so the book adjusts them with an STL decomposition before use, as described in <a href="../chapters/11-varma-varx.html" class="quarto-xref"><span>Chapter 11</span></a> and <a href="../chapters/15-case-study.html" class="quarto-xref"><span>Chapter 15</span></a>.</p>
+<p><strong>Consumer Price Index.</strong> The CPI measures the change in the prices of a fixed basket of consumer goods and services <span class="citation" data-cites="dosm2026cpi">(<a href="../references.html#ref-dosm2026cpi" role="doc-biblioref">Department of Statistics Malaysia, 2026a</a>)</span>. The file contains the overall index and the indices of the 13 divisions of the basket, with a base year of 2010. The overall index and most division indices start in January 1980. However, divisions 08, 10, 11 and 13 start in January 2003 and division 12 in January 2010, so the earlier rows of these divisions are missing. All 14 series are complete from January 2010, which covers the samples used in <a href="../chapters/15-further-topics.html" class="quarto-xref"><span>Chapter 15</span></a> and <a href="../chapters/16-case-study.html" class="quarto-xref"><span>Chapter 16</span></a>.</p>
+<p><strong>Exports and imports.</strong> The trade file contains the monthly value of exports and imports in ringgit (RM), in total and for the 10 sections of the Standard International Trade Classification (SITC) <span class="citation" data-cites="dosm2026trade">(<a href="../references.html#ref-dosm2026trade" role="doc-biblioref">Department of Statistics Malaysia, 2026c</a>)</span>. The values are not seasonally adjusted, so the book adjusts them with an STL decomposition before use, as described in <a href="../chapters/11-varma-varx.html" class="quarto-xref"><span>Chapter 11</span></a>, <a href="../chapters/14-nonlinear.html" class="quarto-xref"><span>Chapter 14</span></a> and <a href="../chapters/16-case-study.html" class="quarto-xref"><span>Chapter 16</span></a>.</p>
 <p><strong>EuStockMarkets.</strong> This dataset is included in the <code>datasets</code> package that comes with R. It contains the daily closing prices of four European stock market indices, the DAX (Germany), the SMI (Switzerland), the CAC (France) and the FTSE (United Kingdom), from 1991 to 1998. Weekends and holidays are omitted, so the series is treated as regularly spaced in business days. It is used in <a href="../chapters/13-volatility.html" class="quarto-xref"><span>Chapter 13</span></a> because multivariate volatility models require a long series of daily returns.</p>
+<p><strong>Canadian lynx.</strong> The <code>lynx</code> dataset, also in the <code>datasets</code> package, contains the annual number of lynx trapped in the Mackenzie River district of north-west Canada from 1821 to 1934 <span class="citation" data-cites="campbell1977">(<a href="../references.html#ref-campbell1977" role="doc-biblioref">Campbell &amp; Walker, 1977</a>)</span>. Its regular and asymmetric cycle has made it the classic example of a nonlinear time series, and it is used in <a href="../chapters/14-nonlinear.html" class="quarto-xref"><span>Chapter 14</span></a> on the log10 scale.</p>
 <p><strong>Obtaining newer data.</strong> The three DOSM files can be downloaded again from OpenDOSM with the code below. It is important to note that DOSM revises recent observations and re-estimates the seasonal factors when new data are released. Hence, a newer download will contain more months and may also give slightly different values for earlier months, so the numbers in the book will not be reproduced exactly.</p>
 <div class="cell">
 <details class="code-fold">
@@ -672,7 +689,7 @@ Table&nbsp;C.3: Divisions of the CPI.
 </div>
 </figure>
 </div>
-<p><strong>Trade file.</strong> The file <code>trade_sitc_1d.csv</code> has the columns <code>date</code>, <code>section</code>, <code>exports</code> and <code>imports</code>, where the last two are values in RM. The column <code>section</code> takes the value <code>overall</code> for total trade and the SITC codes in <a href="#tbl-sitc" class="quarto-xref">Table&nbsp;<span>C.4</span></a> for the sections. The book uses total exports in <a href="../chapters/11-varma-varx.html" class="quarto-xref"><span>Chapter 11</span></a> and <a href="../chapters/15-case-study.html" class="quarto-xref"><span>Chapter 15</span></a>, while exports of machinery and transport equipment (section 7) appear in the exercises of <a href="../chapters/15-case-study.html" class="quarto-xref"><span>Chapter 15</span></a>.</p>
+<p><strong>Trade file.</strong> The file <code>trade_sitc_1d.csv</code> has the columns <code>date</code>, <code>section</code>, <code>exports</code> and <code>imports</code>, where the last two are values in RM. The column <code>section</code> takes the value <code>overall</code> for total trade and the SITC codes in <a href="#tbl-sitc" class="quarto-xref">Table&nbsp;<span>C.4</span></a> for the sections. The book uses total exports in <a href="../chapters/11-varma-varx.html" class="quarto-xref"><span>Chapter 11</span></a> and <a href="../chapters/16-case-study.html" class="quarto-xref"><span>Chapter 16</span></a>, total exports and imports in <a href="../chapters/14-nonlinear.html" class="quarto-xref"><span>Chapter 14</span></a>, while exports of machinery and transport equipment (section 7) appear in the exercises of <a href="../chapters/16-case-study.html" class="quarto-xref"><span>Chapter 16</span></a>.</p>
 <div id="tbl-sitc" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sitc-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -763,44 +780,56 @@ Table&nbsp;C.5: Transformations of the data used in the book.
 <td style="text-align: left;">IPI growth rates (mining, manufacturing, electricity)</td>
 <td style="text-align: left;"><span class="math inline">\(100\,\Delta\log(\text{index\_sa})\)</span></td>
 <td style="text-align: left;">January 2021 to November 2025</td>
-<td style="text-align: center;">4–7, 11, 12, 14</td>
+<td style="text-align: center;">4–7, 11, 12, 15</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">IPI log levels</td>
 <td style="text-align: left;"><span class="math inline">\(100\log(\text{index\_sa})\)</span></td>
 <td style="text-align: left;">January 2015 to November 2025</td>
-<td style="text-align: center;">8–10, 14, 15</td>
+<td style="text-align: center;">8–10, 15, 16</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Exports</td>
-<td style="text-align: left;">STL seasonal adjustment of <span class="math inline">\(\log(\text{exports})\)</span>, then <span class="math inline">\(100\times\)</span> the difference (Chapter 11) or the level (Chapter 15)</td>
+<td style="text-align: left;">STL seasonal adjustment of <span class="math inline">\(\log(\text{exports})\)</span>, then <span class="math inline">\(100\times\)</span> the difference (Chapter 11) or the level (Chapter 16)</td>
 <td style="text-align: left;">Same as the IPI series in each chapter</td>
-<td style="text-align: center;">11, 15</td>
+<td style="text-align: center;">11, 16</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;">Exports and imports, three-month growth</td>
+<td style="text-align: left;">STL seasonal adjustment of <span class="math inline">\(\log\)</span>, then <span class="math inline">\(100\times\)</span> the three-month difference</td>
+<td style="text-align: left;">April 1990 to November 2025</td>
+<td style="text-align: center;">14</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">CPI, overall</td>
 <td style="text-align: left;"><span class="math inline">\(100\log(\text{index})\)</span></td>
+<td style="text-align: left;">January 2015 to November 2025</td>
+<td style="text-align: center;">16</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CPI, 13 divisions</td>
+<td style="text-align: left;"><span class="math inline">\(100\,\Delta\log(\text{index})\)</span>, standardised for principal components</td>
 <td style="text-align: left;">January 2015 to November 2025</td>
 <td style="text-align: center;">15</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">CPI, 13 divisions</td>
-<td style="text-align: left;"><span class="math inline">\(100\,\Delta\log(\text{index})\)</span>, standardised for principal components</td>
-<td style="text-align: left;">January 2015 to November 2025</td>
-<td style="text-align: center;">14</td>
-</tr>
-<tr class="odd">
 <td style="text-align: left;">Stock market returns</td>
 <td style="text-align: left;"><span class="math inline">\(100\,\Delta\log(\text{price})\)</span></td>
 <td style="text-align: left;">1991 to 1998</td>
 <td style="text-align: center;">13</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Lynx trappings</td>
+<td style="text-align: left;"><span class="math inline">\(\log_{10}\)</span></td>
+<td style="text-align: left;">1821 to 1934</td>
+<td style="text-align: center;">14</td>
 </tr>
 </tbody>
 </table>
 </div>
 </figure>
 </div>
-<p>In addition, the months from March to June 2020 contain the sharp fall in output during the first Movement Control Order and the recovery that followed. Depending on the chapter, these months are excluded from the sample, handled with impulse dummy variables or treated as missing values, as explained in <a href="../chapters/01-introduction.html" class="quarto-xref"><span>Chapter 1</span></a>, <a href="../chapters/08-unit-roots.html" class="quarto-xref"><span>Chapter 8</span></a>, <a href="../chapters/10-vecm.html" class="quarto-xref"><span>Chapter 10</span></a> and <a href="../chapters/14-further-topics.html" class="quarto-xref"><span>Chapter 14</span></a>.</p>
+<p>In addition, the months from March to June 2020 contain the sharp fall in output during the first Movement Control Order and the recovery that followed. Depending on the chapter, these months are excluded from the sample, handled with impulse dummy variables or treated as missing values, as explained in <a href="../chapters/01-introduction.html" class="quarto-xref"><span>Chapter 1</span></a>, <a href="../chapters/08-unit-roots.html" class="quarto-xref"><span>Chapter 8</span></a>, <a href="../chapters/10-vecm.html" class="quarto-xref"><span>Chapter 10</span></a> and <a href="../chapters/15-further-topics.html" class="quarto-xref"><span>Chapter 15</span></a>.</p>
 </section>
 <section id="sources-and-further-reading" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="sources-and-further-reading">Sources and further reading</h2>
@@ -821,7 +850,7 @@ Table&nbsp;C.5: Transformations of the data used in the book.
 <tr class="odd">
 <td style="text-align: left;">Data sources</td>
 <td style="text-align: left;">–</td>
-<td style="text-align: left;"><span class="citation" data-cites="dosm2026">Department of Statistics Malaysia (<a href="../references.html#ref-dosm2026" role="doc-biblioref">2026b</a>)</span>; <span class="citation" data-cites="dosm2026cpi">Department of Statistics Malaysia (<a href="../references.html#ref-dosm2026cpi" role="doc-biblioref">2026a</a>)</span>; <span class="citation" data-cites="dosm2026trade">Department of Statistics Malaysia (<a href="../references.html#ref-dosm2026trade" role="doc-biblioref">2026c</a>)</span></td>
+<td style="text-align: left;"><span class="citation" data-cites="dosm2026">Department of Statistics Malaysia (<a href="../references.html#ref-dosm2026" role="doc-biblioref">2026b</a>)</span>; <span class="citation" data-cites="dosm2026cpi">Department of Statistics Malaysia (<a href="../references.html#ref-dosm2026cpi" role="doc-biblioref">2026a</a>)</span>; <span class="citation" data-cites="dosm2026trade">Department of Statistics Malaysia (<a href="../references.html#ref-dosm2026trade" role="doc-biblioref">2026c</a>)</span>; <span class="citation" data-cites="campbell1977">Campbell &amp; Walker (<a href="../references.html#ref-campbell1977" role="doc-biblioref">1977</a>)</span></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Variable descriptions</td>
@@ -834,6 +863,9 @@ Table&nbsp;C.5: Transformations of the data used in the book.
 <section id="references" class="level2 unnumbered">
 <h2 class="unnumbered anchored" data-anchor-id="references">References</h2>
 <div id="chapter-refs" class="references csl-bib-body hanging-indent" role="list">
+<div class="csl-entry" role="listitem">
+Campbell, M. J., &amp; Walker, A. M. (1977). A survey of statistical work on the <span>Mackenzie River</span> series of annual <span>Canadian</span> lynx trappings for the years 1821–1934 and a new analysis. <em>Journal of the Royal Statistical Society: Series A (General)</em>, <em>140</em>(4), 411–431. <a href="https://doi.org/10.2307/2345277">https://doi.org/10.2307/2345277</a>
+</div>
 <div class="csl-entry" role="listitem">
 Department of Statistics Malaysia. (2026a). <em>Consumer price index (<span>CPI</span>) by division (2 digit)</em> [Data set]. OpenDOSM. <a href="https://open.dosm.gov.my/data-catalogue/cpi_headline">https://open.dosm.gov.my/data-catalogue/cpi_headline</a>
 </div>
@@ -850,6 +882,9 @@ Hyndman, R. J., &amp; Athanasopoulos, G. (2021). <em>Forecasting: Principles and
 
 
 <div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" data-line-spacing="2" role="list" style="display: none">
+<div id="ref-campbell1977" class="csl-entry" role="listitem">
+Campbell, M. J., &amp; Walker, A. M. (1977). A survey of statistical work on the <span>Mackenzie River</span> series of annual <span>Canadian</span> lynx trappings for the years 1821–1934 and a new analysis. <em>Journal of the Royal Statistical Society: Series A (General)</em>, <em>140</em>(4), 411–431. <a href="https://doi.org/10.2307/2345277">https://doi.org/10.2307/2345277</a>
+</div>
 <div id="ref-dosm2026cpi" class="csl-entry" role="listitem">
 Department of Statistics Malaysia. (2026a). <em>Consumer price index (<span>CPI</span>) by division (2 digit)</em> [Data set]. OpenDOSM. <a href="https://open.dosm.gov.my/data-catalogue/cpi_headline">https://open.dosm.gov.my/data-catalogue/cpi_headline</a>
 </div>
