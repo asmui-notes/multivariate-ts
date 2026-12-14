@@ -1,26 +1,353 @@
 # Case Study: Malaysian Economic Data {#sec-casestudy}
 
+{{< include ../_notation.qmd >}}
+
+This chapter brings the methods of the book together in a single analysis of Malaysian data. It follows the steps that a researcher would take in practice, from the research question to the written report. The emphasis is on the decisions that must be made along the way, especially the choice between a VAR in levels, a VAR in differences and a VECM, and on how to report results honestly when the evidence is mixed.
+
+Set up the R programming environment for Chapter 15.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+library(urca)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+aqua   <- "#00b894"
+
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+```
+
 ## Research question and data
+
+Malaysia is a small open economy in which manufactured goods, particularly electrical and electronic products, make up a large share of exports. The case study asks two questions:
+
+1.  Do exports and manufacturing output predict each other, and in which direction?
+2.  How does a shock to exports affect manufacturing output and consumer prices over the following year?
+
+Three monthly series from the Department of Statistics Malaysia are used for January 2015 to November 2025. They are the seasonally adjusted IPI for manufacturing [@dosm2026], the value of total exports [@dosm2026trade] and the headline consumer price index [@dosm2026cpi]. Each series is measured as $100 \log$ of its value, so that differences are monthly growth rates in percent. The same questions have been studied with related methods for Malaysia. For example, @tang2013 studied electricity consumption and economic growth, @ibrahim2003 examined stock prices and macroeconomic variables, and @raghavan2012 and @zaidi2022 used structural VAR models for monetary policy and palm oil prices.
+
+```{r}
+#| label: data
+
+ipi <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs", section == "C") |>
+  transmute(Month = yearmonth(as.Date(date)), Manufacturing = index_sa)
+trade <- read.csv("../data/trade_sitc_1d.csv") |>
+  filter(section == "overall") |>
+  transmute(Month = yearmonth(as.Date(date)), Exports = exports)
+cpi <- read.csv("../data/cpi_2d.csv") |>
+  filter(division == "overall") |>
+  transmute(Month = yearmonth(as.Date(date)), CPI = index)
+
+raw <- ipi |>
+  left_join(trade, by = "Month") |>
+  left_join(cpi, by = "Month") |>
+  as_tsibble(index = Month)
+stopifnot(!anyNA(as_tibble(raw)))
+month <- raw$Month
+n <- nrow(raw)
+```
+
+The data cover `r n` months. The export series is not seasonally adjusted, and the CPI is published without adjustment. The first step of the exploration is therefore to measure the seasonality of each series.
 
 ## Exploration and unit root tests
 
+```{r}
+#| label: tbl-seasonality
+#| tbl-cap: "Strength of trend and seasonality of the log series, from an STL decomposition (0 = none, 1 = maximal)."
+
+stl_feat <- raw |>
+  pivot_longer(-Month, names_to = "Series") |>
+  mutate(value = log(value)) |>
+  features(value, feat_stl)
+knitr::kable(stl_feat[, c("Series", "trend_strength", "seasonal_strength_year")], digits = 2,
+             col.names = c("Series", "Trend strength", "Seasonal strength"), align = "lrr")
+```
+
+The measures of @hyndman2021 [ch. 4] in @tbl-seasonality show that all three series are dominated by their trends. Exports have moderate seasonality, with a strength of `r f2(stl_feat$seasonal_strength_year[stl_feat$Series == "Exports"])`, with the lowest values in February, around the Lunar New Year, and the highest in October. Hence, exports are seasonally adjusted with an STL decomposition. The seasonality of the CPI is weak, and the manufacturing IPI is already adjusted, so these two series are left as they are.
+
+```{r}
+#| label: fig-case-data
+#| fig-cap: "The three case study series, measured as 100 times the log level. Exports are seasonally adjusted by STL."
+#| fig-height: 5
+
+exports_sa <- tsibble(Month = month, v = log(raw$Exports), index = Month) |>
+  model(STL(v ~ season(window = "periodic"))) |>
+  components()
+
+X <- cbind(Exports = 100 * exports_sa$season_adjust,
+           Manufacturing = 100 * log(raw$Manufacturing),
+           CPI = 100 * log(raw$CPI))
+
+dum <- sapply(c("2020 Mar", "2020 Apr", "2020 May", "2020 Jun"),
+              function(m) as.numeric(month == yearmonth(m)))
+colnames(dum) <- c("d2020m3", "d2020m4", "d2020m5", "d2020m6")
+
+tibble(Month = rep(month, 3), Series = factor(rep(colnames(X), each = n), levels = colnames(X)),
+       value = as.vector(X)) |>
+  ggplot(aes(as.Date(Month), value)) +
+  geom_line(colour = blue, linewidth = 0.6) +
+  facet_wrap(~ Series, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "100 log")
+```
+
+@fig-case-data shows that exports and manufacturing output both fell sharply in April 2020 and then grew strongly, with exports rising faster than manufacturing during 2021 and 2022. The CPI rises smoothly, with a small dip in 2020 and faster growth in 2022. The unit root tests of @sec-unitroots are applied with a constant and a trend for the levels and a constant only for the differences.
+
+```{r}
+#| label: tbl-case-ur
+#| tbl-cap: "ADF and KPSS tests for the log levels (constant and trend) and the first differences (constant). The 5% critical values are -3.43 (ADF, levels), -2.88 (ADF, differences), 0.146 (KPSS, levels) and 0.463 (KPSS, differences)."
+
+ur_row <- function(x) {
+  c(ADF = ur.df(x, type = "trend", lags = 12, selectlags = "AIC")@teststat[1],
+    KPSS = ur.kpss(x, type = "tau", lags = "short")@teststat,
+    dADF = ur.df(diff(x), type = "drift", lags = 12, selectlags = "AIC")@teststat[1],
+    dKPSS = ur.kpss(diff(x), type = "mu", lags = "short")@teststat)
+}
+ur <- t(sapply(colnames(X), function(v) ur_row(X[, v])))
+knitr::kable(data.frame(Series = colnames(X), f2(ur[, 1]), f3(ur[, 2]), f2(ur[, 3]), f3(ur[, 4])),
+             row.names = FALSE, align = "lrrrr",
+             col.names = c("Series", "ADF, levels", "KPSS, levels", "ADF, differences", "KPSS, differences"))
+```
+
+The CPI clearly has a unit root, since the ADF test does not reject and the KPSS test rejects stationarity. For exports, neither test rejects, so the result is inconclusive. For manufacturing, the ADF test rejects the unit root, but @sec-unitroots showed that this result is caused by the collapse and recovery in 2020, and that the tests for the period before 2020 favour a unit root. In the differences, every ADF test rejects and no KPSS test does. Hence, all three series are treated as I(1).
+
 ## Choosing VAR in levels, VAR in differences or VECM
+
+With three I(1) series, there are three possible models [@lutkepohl2005, ch. 6; @kilian2017, ch. 3].
+
+-   A **VECM** is appropriate if the series are cointegrated. It uses the long-run relationship and is efficient when the rank is correctly specified.
+-   A **VAR in differences** is appropriate if they are not cointegrated. It is simple, but it discards any long-run relationship.
+-   A **VAR in levels** is valid in both cases for estimating impulse responses, but standard Wald tests on its coefficients, including Granger causality tests, can have non-standard distributions when the variables are integrated.
+
+The choice therefore depends on the Johansen test. Since the test is sensitive to the lag order and the deterministic terms, as shown in @sec-vecm, @tbl-case-johansen reports it for several lag orders.
+
+```{r}
+#| label: tbl-case-johansen
+#| tbl-cap: "Johansen trace statistics for exports, manufacturing and the CPI, with impulse dummies for March to June 2020, for K = 2 to 5 lags in levels. Case 3 has an unrestricted constant and case 4 a restricted trend. The 5% critical values are in the last row."
+
+lag_sel <- vars::VARselect(X, lag.max = 8, type = "const", exogen = dum)$selection
+
+jo_tab <- t(sapply(2:5, function(K) {
+  c3 <- ca.jo(X, type = "trace", ecdet = "none", K = K, dumvar = dum)
+  c4 <- ca.jo(X, type = "trace", ecdet = "trend", K = K, dumvar = dum)
+  c(K = K, rev(c3@teststat)[1:2], rev(c4@teststat)[1:2])
+}))
+cv3 <- rev(ca.jo(X, type = "trace", ecdet = "none", K = 2, dumvar = dum)@cval[, "5pct"])[1:2]
+cv4 <- rev(ca.jo(X, type = "trace", ecdet = "trend", K = 2, dumvar = dum)@cval[, "5pct"])[1:2]
+jo_fmt <- rbind(cbind(as.character(jo_tab[, 1]), apply(jo_tab[, -1], 2, f2)),
+                c("5% critical value", f2(c(cv3, cv4))))
+knitr::kable(jo_fmt, align = "lrrrr",
+             col.names = c("K", "Case 3: $r = 0$", "Case 3: $r \\le 1$", "Case 4: $r = 0$", "Case 4: $r \\le 1$"))
+
+beta_k2 <- ca.jo(X, type = "trace", ecdet = "none", K = 2, dumvar = dum)@V[, 1]
+beta_k2 <- beta_k2 / beta_k2["Manufacturing.l2"]
+```
+
+The information criteria for the VAR in levels choose `r lag_sel["SC(n)"]` lag (SC) and `r lag_sel["AIC(n)"]` lags (AIC and HQ), so values of $K$ from 2 to 5 are all reasonable. With an unrestricted constant, the trace test rejects $r = 0$ only for $K = 2$. With a restricted trend, it rejects $r = 0$ for $K = 2$ and $3$ but not for longer lags, and for $K = 2$ it even rejects $r \le 1$. Moreover, the estimated cointegrating vector for $K = 2$ with an unrestricted constant, normalised on manufacturing, relates manufacturing mainly to the CPI, with a coefficient of `r f2(-beta_k2["CPI.l2"])`, and only weakly to exports, with a coefficient of `r f2(-beta_k2["Exports.l2"])`. This relationship has no obvious economic meaning, and it seems to reflect the common upward trends of the series rather than an equilibrium relationship.
+
+Based on these results, it is concluded that there is no robust evidence of cointegration. This is an important decision, and it is made explicit for that reason. The analysis therefore proceeds as follows.
+
+-   **Granger causality** is tested in a VAR in levels with the method of @toda1995, which is valid whether or not the series are cointegrated.
+-   **Impulse responses and variance decompositions** are computed from a VAR in differences.
+-   **Forecasts** from the VAR in differences are compared with those of a VECM with $r = 1$, as a check on the decision.
 
 ## Model building and diagnostics
 
+The VAR in differences is fitted to the monthly growth rates, with the four impulse dummies for March to June 2020. @lenza2022 proposed an alternative way of handling the pandemic months, in which the error variance is scaled up during the pandemic instead of removing individual observations, and this approach is worth considering when more months are affected. @tbl-case-diag reports the information criteria and residual tests for lag orders 1 to 4.
+
+```{r}
+#| label: tbl-case-diag
+#| tbl-cap: "Lag order selection and residual diagnostics for the VAR in differences. The p-values are for the adjusted portmanteau test with 12 lags (PT), the LM test with 4 lags (LM), the multivariate Jarque-Bera test (JB) and the multivariate ARCH test with 5 lags. The largest modulus is that of the companion matrix."
+
+D  <- diff(X)
+dd <- dum[-1, ]
+sel_d <- vars::VARselect(D, lag.max = 8, type = "const", exogen = dd)
+
+diag_tab <- t(sapply(1:4, function(p) {
+  v <- vars::VAR(D, p = p, type = "const", exogen = dd)
+  c(p = p,
+    SC = sel_d$criteria["SC(n)", p],
+    PT = unname(vars::serial.test(v, lags.pt = 12, type = "PT.adjusted")$serial$p.value),
+    LM = unname(vars::serial.test(v, lags.bg = 4, type = "BG")$serial$p.value),
+    JB = unname(vars::normality.test(v)$jb.mul$JB$p.value),
+    ARCH = unname(vars::arch.test(v, lags.multi = 5)$arch.mul$p.value),
+    Modulus = max(vars::roots(v)))
+}))
+knitr::kable(data.frame(p = diag_tab[, "p"], SC = f3(diag_tab[, "SC"]),
+                        PT = fp(diag_tab[, "PT"]), LM = fp(diag_tab[, "LM"]),
+                        JB = fp(diag_tab[, "JB"]), ARCH = fp(diag_tab[, "ARCH"]),
+                        Modulus = f3(diag_tab[, "Modulus"])),
+             row.names = FALSE, align = "rrrrrrr")
+
+p_d <- sel_d$selection[["SC(n)"]]
+var_d <- vars::VAR(D, p = p_d, type = "const", exogen = dd)
+```
+
+The SC and HQ criteria choose $p = `r p_d`$. @tbl-case-diag shows that this choice is also needed for the residuals. With one lag, both serial correlation tests reject strongly, whereas with two lags neither rejects at the 5% level. The residuals are not normal, which is expected given the large movements in exports, and there is no evidence of ARCH effects. The largest modulus of `r f3(diag_tab[p_d, "Modulus"])` confirms that the model is stable. Hence, the VAR(`r p_d`) model in differences is used.
+
 ## Interpretation and forecasting
+
+### Granger causality
+
+The test of @toda1995 fits a VAR in levels with $p + d_{\max}$ lags, where $p$ is the lag order and $d_{\max}$ is the maximum order of integration, here one. Granger causality is then tested with a Wald test on the first $p$ lags only. The extra lag is not tested, and its role is to make the Wald statistic follow the usual $\chi^2(p)$ distribution even when the variables are I(1) or cointegrated.
+
+```{r}
+#| label: tbl-case-ty
+#| tbl-cap: "Toda-Yamamoto Granger causality tests from a VAR in levels with p = 2 and one extra lag, with impulse dummies for March to June 2020. The Wald statistic has 2 degrees of freedom."
+
+p_ty <- p_d; d_max <- 1
+var_lev <- vars::VAR(X, p = p_ty + d_max, type = "const", exogen = dum)
+ty_test <- function(cause, effect) {
+  eq <- var_lev$varresult[[effect]]
+  idx <- paste0(cause, ".l", 1:p_ty)
+  b <- coef(eq)[idx]
+  W <- as.numeric(t(b) %*% solve(vcov(eq)[idx, idx]) %*% b)
+  c(W = W, p = 1 - pchisq(W, p_ty))
+}
+pairs <- expand.grid(cause = colnames(X), effect = colnames(X), stringsAsFactors = FALSE) |>
+  filter(cause != effect)
+ty <- t(mapply(ty_test, pairs$cause, pairs$effect))
+ty_tab <- data.frame(Hypothesis = paste(pairs$cause, "does not cause", pairs$effect),
+                     W = f2(ty[, "W"]), p = fp(ty[, "p"]))
+knitr::kable(ty_tab, row.names = FALSE, align = "lrr", col.names = c("Null hypothesis", "Wald", "p-value"))
+ty_p <- setNames(ty[, "p"], paste(pairs$cause, pairs$effect))
+```
+
+@tbl-case-ty answers the first research question. At the 5% level, exports Granger-cause manufacturing ($p = `r f3(ty_p["Exports Manufacturing"])`$), and manufacturing Granger-causes exports ($p = `r f3(ty_p["Manufacturing Exports"])`$). Hence, there is feedback in both directions. This is consistent with the structure of the economy, in which export orders lead to production, and production of goods for export then appears in later export values. The tests involving the CPI give $p$-values that are either above 0.05 or only just below it, so they provide at most weak evidence about the CPI.
+
+### Impulse responses
+
+The impulse responses are computed from the VAR(`r p_d`) model in differences with the Cholesky ordering exports, manufacturing and CPI. Exports are placed first because they are driven mainly by foreign demand, which is the most external of the three variables, as discussed in @sec-varma. The responses are accumulated, so they show the effect on the levels of the series.
+
+```{r}
+#| label: fig-case-irf
+#| fig-cap: "Cumulative responses (effect on 100 log level) to a one standard deviation export shock, from the VAR in differences with the ordering exports, manufacturing and CPI. The bands are 95% bootstrap intervals from 500 replications."
+#| fig-height: 5
+
+irf_x <- vars::irf(var_d, impulse = "Exports", n.ahead = 12, cumulative = TRUE,
+                   boot = TRUE, runs = 500, ci = 0.95, seed = 2015)
+irf_df <- tibble(h = rep(0:12, 3), Response = factor(rep(colnames(X), each = 13), levels = colnames(X)),
+                 irf = as.vector(irf_x$irf$Exports),
+                 lo = as.vector(irf_x$Lower$Exports), hi = as.vector(irf_x$Upper$Exports))
+
+ggplot(irf_df, aes(h, irf)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_ribbon(aes(ymin = lo, ymax = hi), fill = blue, alpha = 0.2) +
+  geom_line(colour = blue, linewidth = 0.7) +
+  facet_wrap(~ Response, ncol = 1, scales = "free_y") +
+  scale_x_continuous(breaks = seq(0, 12, 2)) +
+  labs(x = "Months after the shock", y = "Cumulative response")
+
+irf_m <- irf_x$irf$Exports[, "Manufacturing"]
+irf_c <- irf_x$irf$Exports[, "CPI"]
+fe <- vars::fevd(var_d, n.ahead = 12)
+```
+
+A one standard deviation export shock raises the level of exports by `r f2(irf_x$irf$Exports[1, "Exports"])`% in the month of the shock. @fig-case-irf shows that manufacturing output rises by `r f2(irf_m[1])`% in the same month and is still `r f2(irf_m[13])`% higher after a year, with a 95% interval from `r f2(irf_x$Lower$Exports[13, "Manufacturing"])` to `r f2(irf_x$Upper$Exports[13, "Manufacturing"])`. Hence, export shocks have a lasting effect on the level of manufacturing output. The CPI rises by `r f2(irf_c[13])`% after a year, with a 95% interval from `r f2(irf_x$Lower$Exports[13, "CPI"])` to `r f2(irf_x$Upper$Exports[13, "CPI"])`, so the effect is small. The variance decomposition gives the same picture. Export shocks account for `r round(100 * fe$Manufacturing[12, "Exports"])`% of the 12-month forecast error variance of manufacturing, but only `r round(100 * fe$CPI[12, "Exports"])`% of that of the CPI.
+
+These responses depend on the ordering, as discussed in @sec-interpreting and @sec-svar. With exports ordered first, the whole correlation of `r f2(summary(var_d)$corres["Exports", "Manufacturing"])` between the export and manufacturing residuals is attributed to export shocks. If exports partly reflect manufacturing output in the same month, the effect of exports is overstated. Local projections offer an alternative way of estimating such responses. @montiel2025 compared them with VARs, and explained that the two methods involve a trade-off between bias and variance.
+
+### Forecasting
+
+The models are compared in a hold-out exercise. Each model is estimated on data up to November 2024 and used to forecast the log levels for December 2024 to November 2025.
+
+```{r}
+#| label: tbl-case-forecast
+#| tbl-cap: "Root mean squared error of forecasts of the log levels for December 2024 to November 2025, made in November 2024 for horizons 1 to 12. The smallest value for each series is in bold."
+
+h <- 12
+train <- 1:(n - h)
+test <- X[-train, ]
+no_dum <- matrix(0, h, 4, dimnames = list(NULL, colnames(dum)))
+
+# VAR in differences
+v_tr <- vars::VAR(diff(X[train, ]), p = p_d, type = "const", exogen = dum[train, ][-1, ])
+f_dvar <- sweep(apply(sapply(predict(v_tr, n.ahead = h, dumvar = no_dum)$fcst, function(x) x[, "fcst"]),
+                      2, cumsum), 2, X[max(train), ], "+")
+
+# VECM with r = 1 and the same short-run lags
+jo_tr <- ca.jo(X[train, ], type = "trace", ecdet = "none", K = p_d + 1, dumvar = dum[train, ])
+f_vecm <- sapply(predict(vars::vec2var(jo_tr, r = 1), n.ahead = h, dumvar = no_dum)$fcst,
+                 function(x) x[, "fcst"])
+
+# random walk with drift, and univariate ARIMA chosen by fable
+f_rw <- t(sapply(1:h, function(i) X[max(train), ] + i * colMeans(diff(X[train, ]))))
+f_arima <- sapply(colnames(X), function(v) {
+  tsibble(Month = month[train], y = X[train, v], index = Month) |>
+    model(ARIMA(y)) |>
+    forecast(h = h) |>
+    pull(.mean)
+})
+
+rmse <- rbind(`VAR in differences` = sqrt(colMeans((test - f_dvar)^2)),
+              `VECM, r = 1` = sqrt(colMeans((test - f_vecm)^2)),
+              `Random walk with drift` = sqrt(colMeans((test - f_rw)^2)),
+              ARIMA = sqrt(colMeans((test - f_arima)^2)))
+rmse_fmt <- apply(rmse, 2, function(col) {
+  out <- f2(col); out[which.min(col)] <- paste0("**", out[which.min(col)], "**"); out
+})
+rownames(rmse_fmt) <- rownames(rmse)
+knitr::kable(rmse_fmt, align = "rrr")
+```
+
+No model is best for every series in @tbl-case-forecast. The random walk with drift is most accurate for exports, the VECM for manufacturing and the univariate ARIMA model for the CPI, while the VAR in differences is not best for any series. The VECM result for manufacturing is interesting, because it suggests that the long-run relationship may contain some information even though it was not supported robustly by the Johansen test. However, the comparison is based on a single forecast origin, and @hewamalage2023 warned against drawing conclusions from such limited evaluations. A rolling evaluation over several origins, together with tests of equal accuracy as in @sec-forecasting, would be needed before choosing a forecasting model.
 
 ## Reporting the results
 
+A report of a multivariate time series analysis should allow a reader to understand and reproduce every decision. @tbl-checklist lists the items that should be included, based on the practice recommended by @stock2001 and @juselius2006 [ch. 22].
+
+| Stage | What to report |
+|:---|:---|
+| Data | Sources, sample period, transformations, seasonal adjustment and treatment of outliers or special periods |
+| Unit roots | Tests used, deterministic terms, lag selection, results for levels and differences, and the conclusion |
+| Model choice | Johansen results with the lag order and deterministic case, their sensitivity, and the reason for choosing the model |
+| Specification | Lag order and the criterion used, exogenous variables and dummies |
+| Diagnostics | Serial correlation, normality, heteroscedasticity and stability, with the action taken if a test fails |
+| Interpretation | Identification scheme and its justification, impulse responses with confidence bands, variance decompositions |
+| Forecasting | Hold-out design, benchmark models, accuracy measures and, if possible, tests of equal accuracy |
+
+: Checklist for reporting a multivariate time series analysis. {#tbl-checklist}
+
+The results of this case study could be summarised in a report as follows.
+
+> This study examined the relationships between exports, manufacturing output and consumer prices in Malaysia using monthly data from January 2015 to November 2025. Unit root tests indicated that the three series are integrated of order one. The Johansen trace test found cointegration only for the shortest lag orders, and the estimated relationship had no clear economic interpretation. Hence, the dynamics were modelled with a VAR(2) model in first differences, with impulse dummies for March to June 2020, which passed the tests for residual serial correlation and stability. Toda-Yamamoto tests indicated bidirectional Granger causality between exports and manufacturing output. A one standard deviation export shock raised manufacturing output by about `r round(irf_m[1], 1)`%, and the effect persisted at about `r round(irf_m[13], 1)`% after one year, while the effect on consumer prices was small. These responses assume that exports do not respond to manufacturing shocks within the month. In a hold-out comparison, no single model forecast all three series most accurately.
+
+It is worth noting several features of this paragraph. It states the decisions and the reasons for them, it reports the uncertain result about cointegration rather than hiding it, it names the identifying assumption behind the impulse responses, and it does not claim more for the forecasting comparison than the evidence supports. @juselius2021 reflected on the broader process of confronting economic theory with data in the cointegrated VAR framework, and on how the two can be combined in applied work.
+
 ## Summary
 
+-   A case study moves from the research question to the data, unit root tests, model choice, specification, diagnostics, interpretation, forecasting and reporting.
+-   Seasonal adjustment and the treatment of special periods such as 2020 must be decided before modelling.
+-   When the evidence for cointegration is not robust, a VAR in differences for the dynamics, Toda-Yamamoto tests for causality and a VECM as a robustness check form a sensible strategy.
+-   For Malaysian data, exports and manufacturing output Granger-cause each other, and export shocks have a lasting effect on manufacturing output and a small effect on consumer prices.
+-   Results should be reported with the decisions, their justification and their sensitivity.
+
 ## Exercises
+
+1.  Repeat the analysis with exports of machinery and transport equipment (SITC section 7) instead of total exports. Compare the Granger causality tests and the impulse responses.
+
+2.  Seasonally adjust the CPI with STL and repeat the unit root tests in @tbl-case-ur. Does the adjustment change any conclusion?
+
+3.  Reverse the ordering of exports and manufacturing in @fig-case-irf. Describe how the response of manufacturing to an export shock changes, and explain why.
+
+4.  Fit the VECM with $r = 1$ and $K = 2$ to the full sample, and interpret the cointegrating vector and the adjustment coefficients. Explain why the case study did not adopt this model.
+
+5.  Replace the impulse dummies with the approach of @lenza2022, in which the error variance is scaled up from March 2020. Describe how this differs from the dummy approach.
+
+6.  Extend @tbl-case-forecast to a rolling evaluation with forecast origins from November 2022 to November 2024, and test whether the differences in accuracy are significant.
+
+7.  Write a short report of about 500 words on the case study for a reader with no background in time series, following the checklist in @tbl-checklist.
 
 ## Sources and further reading {.unnumbered}
 
 | Section | Textbooks | Articles, software and data |
 |:----------|:----------------|:----------------------|
-| Research question and data | @kilian2017 [ch. 1] | @dosm2026; @ibrahim2003; @raghavan2012; @tang2013; @zaidi2022 |
+| Research question and data | @kilian2017 [ch. 1] | @dosm2026; @dosm2026trade; @dosm2026cpi; @ibrahim2003; @raghavan2012; @tang2013; @zaidi2022 |
 | Exploration and unit root tests | @hyndman2021 [ch. 2]; @pfaff2008book [ch. 5] | @dickey1979; @kwiatkowski1992; @smeekes2023 |
 | Choosing VAR in levels, VAR in differences or VECM | @lutkepohl2005 [ch. 6, 8]; @kilian2017 [ch. 3] | @toda1995; @johansen1991 |
 | Model building and diagnostics | @lutkepohl2005 [ch. 4]; @pfaff2008book [ch. 8] | @pfaff2008; @lenza2022 |

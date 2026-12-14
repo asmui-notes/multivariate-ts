@@ -253,7 +253,7 @@ Johansen tests, deterministic terms, estimation and forecasting.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 11 · in preparation
+Chapter 11
 :::
 
 ::: {.name}
@@ -269,7 +269,7 @@ Vector moving averages, the identification problem and exogenous variables.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 12 · in preparation
+Chapter 12
 :::
 
 ::: {.name}
@@ -285,7 +285,7 @@ Contemporaneous relationships, identification and structural impulse responses.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 13 · in preparation
+Chapter 13
 :::
 
 ::: {.name}
@@ -301,7 +301,7 @@ VECH and BEKK models, and constant and dynamic conditional correlation.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 14 · in preparation
+Chapter 14
 :::
 
 ::: {.name}
@@ -323,7 +323,7 @@ Bayesian VAR, state space models, dynamic factor models and machine learning.
 ::: {.chapter}
 
 ::: {.no}
-Chapter 15 · in preparation
+Chapter 15
 :::
 
 ::: {.name}
@@ -351,19 +351,19 @@ All of the packages below are available on CRAN. The first three are needed by e
 | `fpp3` | All chapters | Loads `tsibble`, `feasts`, `fable`, `dplyr`, `tidyr`, `ggplot2` and `lubridate` for data handling, plots and univariate models |
 | `knitr` | All chapters | Tables, and running the R code in the `.qmd` files |
 | `rmarkdown` | All chapters | Rendering the `.qmd` files with Quarto |
-| `vars` | Chapters 1, 4–7, 10, 12 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
+| `vars` | Chapters 1, 4–7, 10–12, 14, 15 | VAR estimation, diagnostics, impulse responses, forecasts and structural VAR |
 | `strucchange` | Chapter 5 | Parameter stability tests |
 | `forecast` | Chapter 7 | Diebold-Mariano test for comparing forecasts |
-| `urca` | Chapters 8–10 | Unit root tests and the Johansen procedure |
+| `urca` | Chapters 8–10, 15 | Unit root tests and the Johansen procedure |
 | `bootUR` | Chapter 8 (optional) | Bootstrap unit root tests, suggested as further reading |
 | `MTS` | Chapters 11, 13 | VARMA, VARX and BEKK models |
 | `svars` | Chapter 12 | Data-driven identification of structural VAR |
-| `rmgarch` | Chapter 13 | CCC and DCC GARCH models |
-| `tsmarch` | Chapter 13 | Newer implementation of multivariate GARCH models |
+| `rmgarch` | Chapter 13 | DCC GARCH models and the test of constant correlation |
+| `tsmarch` | Chapter 13 (optional) | Newer implementation of multivariate GARCH models, suggested as further reading |
 | `BVAR` | Chapter 14 | Bayesian VAR |
 | `KFAS` | Chapter 14 | State space models and the Kalman filter |
 
-The list for Chapters 11 to 15 is provisional, because those chapters are still in preparation. The following code installs only the packages that are missing.
+The packages marked as optional are not needed to render the book. The following code installs only the packages that are missing.
 
 ```{r}
 #| eval: false

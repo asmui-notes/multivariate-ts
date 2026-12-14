@@ -1,16 +1,304 @@
 # Further Topics {#sec-further}
 
+{{< include ../_notation.qmd >}}
+
+The previous chapters covered the core models of multivariate time series analysis. This chapter introduces four further topics that extend them in different directions. Bayesian VAR models deal with the large number of parameters in a VAR. State space models and the Kalman filter provide a general framework that includes many of the earlier models and handles missing data naturally. Dynamic factor models summarise many series by a few common factors. Finally, machine learning methods offer flexible alternatives for forecasting. Each topic deserves a book of its own, so the aim here is to explain the main idea and give one worked example.
+
+Set up the R programming environment for Chapter 14.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+library(BVAR)
+library(KFAS)
+theme_set(theme_minimal(base_size = 12))
+
+blue   <- "#257de0"
+orange <- "#f47230"
+aqua   <- "#00b894"
+
+# monthly IPI by section, seasonally adjusted
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+month_lev <- ipi_wide$Month
+L <- 100 * log(as.matrix(ipi_wide[, -1]))   # 100 times the log level
+month <- month_lev[-1]
+G <- diff(L)                                # monthly growth in percent
+
+# the period used in Part II
+y <- G[year(month) >= 2021, ]
+
+f2 <- function(v) formatC(v, format = "f", digits = 2)
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+```
+
 ## Bayesian VAR
+
+A VAR($p$) model with $k$ variables has $k(kp + 1)$ coefficients. For the three IPI growth rates with six lags, this is `r 3 * (3 * 6 + 1)` coefficients estimated from fewer than 60 months. The OLS estimates are then very imprecise, and forecasts deteriorate, as was seen in @sec-estimation. A **Bayesian VAR (BVAR)** addresses this by combining the data with a **prior distribution** for the coefficients. The prior pulls the estimates towards simple values unless the data provide strong evidence against them, which is called **shrinkage**.
+
+The most widely used prior is the **Minnesota prior** of @doan1984 and @litterman1986. It treats the coefficients as independent normal variables with prior mean
+
+$$
+\E(\phi_{ij,\ell}) = \begin{cases} b_i & \text{if } i = j \text{ and } \ell = 1, \\ 0 & \text{otherwise}, \end{cases}
+$$ {#eq-minnesota-mean}
+
+where $\phi_{ij,\ell}$ is the coefficient on variable $j$ at lag $\ell$ in equation $i$. For variables in levels, $b_i = 1$, so the prior says that each series is a random walk. For growth rates, $b_i = 0$, so the prior says that each series is white noise. The prior standard deviation is
+
+$$
+\operatorname{sd}(\phi_{ij,\ell}) = \frac{\lambda}{\ell^{\alpha}} \cdot \frac{\sigma_i}{\sigma_j} ,
+$$ {#eq-minnesota-sd}
+
+where $\lambda$ controls the overall tightness, $\alpha$ makes the prior tighter for longer lags, and $\sigma_i / \sigma_j$ adjusts for the different scales of the variables. Some versions of the prior also make the coefficients on other variables ($i \ne j$) tighter than those on the variable's own lags. A small $\lambda$ shrinks strongly towards the prior mean, and $\lambda \to \infty$ gives the OLS estimates. @litterman1986 reported that small BVAR models forecast as well as the best commercial forecasting services over five years.
+
+The choice of $\lambda$ is crucial. @giannone2015 proposed treating it as a parameter with its own prior, a **hierarchical prior**, so that the data choose the degree of shrinkage through the marginal likelihood. The `BVAR` package [@kuschnig2021] implements this approach and samples from the posterior distribution by Markov chain Monte Carlo. For large models, @chan2020 reviewed priors and computational methods.
+
+```{r}
+#| label: bvar-fit
+
+mn <- bv_minnesota(lambda = bv_lambda(mode = 0.2, sd = 0.4, min = 0.0001, max = 5),
+                   alpha = bv_alpha(mode = 2), b = 0)
+priors <- bv_priors(hyper = "lambda", mn = mn)
+
+set.seed(42)
+bvar6 <- bvar(y, lags = 6, n_draw = 6000, n_burn = 2000, priors = priors, verbose = FALSE)
+lambda_post <- bvar6$hyper[, "lambda"]
+
+ols6 <- vars::VAR(y, p = 6, type = "const")
+```
+
+The posterior median of $\lambda$ is `r f3(median(lambda_post))`, with a 90% credible interval from `r f3(quantile(lambda_post, 0.05))` to `r f3(quantile(lambda_post, 0.95))`. This is a fairly tight prior, so the data support substantial shrinkage. @tbl-bvar-coef compares the first-lag coefficients of the BVAR(6) model with the OLS estimates of the same VAR(6) model.
+
+```{r}
+#| label: tbl-bvar-coef
+#| tbl-cap: "Coefficients on the first lag in a VAR(6) model for the IPI growth rates, January 2021 to November 2025. Rows are equations and columns are lagged variables. OLS estimates and posterior medians of the BVAR with a hierarchical Minnesota prior."
+
+b_ols  <- vars::Bcoef(ols6)[, 1:3]
+b_bvar <- t(coef(bvar6)[2:4, ])
+tab <- cbind(b_ols, b_bvar)
+colnames(tab) <- c(paste("OLS:", colnames(y)), paste("BVAR:", colnames(y)))
+knitr::kable(tab, digits = 3)
+```
+
+The BVAR coefficients in @tbl-bvar-coef have the same signs as the OLS coefficients but are much smaller. For instance, the effect of lagged electricity growth on mining growth falls from `r f2(b_ols[1, 3])` to `r f2(b_bvar[1, 3])`. The shrinkage is strongest for the coefficients that are least supported by the data. The real test of the BVAR is out-of-sample forecasting. @tbl-bvar-rmse repeats the rolling one-step evaluation of @sec-forecasting for the last 12 months, re-estimating each model at every step.
+
+```{r}
+#| label: tbl-bvar-rmse
+#| tbl-cap: "Root mean squared error of one-step forecasts for December 2024 to November 2025, with every model re-estimated at each forecast origin. The smallest value for each series is in bold."
+
+H <- 12; n <- nrow(y)
+err <- array(NA, c(H, 3, 4), dimnames = list(NULL, colnames(y), c("BVAR(6)", "VAR(1)", "VAR(6)", "Mean")))
+for (i in 1:H) {
+  train <- y[1:(n - H + i - 1), ]
+  actual <- y[n - H + i, ]
+  set.seed(i)
+  b <- bvar(train, lags = 6, n_draw = 3000, n_burn = 1000, priors = priors, verbose = FALSE)
+  f_bvar <- apply(predict(b, horizon = 1)$fcast[, 1, ], 2, median)
+  one_step <- function(p) sapply(predict(vars::VAR(train, p = p, type = "const"), n.ahead = 1)$fcst,
+                                 function(x) x[1, "fcst"])
+  err[i, , ] <- actual - cbind(f_bvar, one_step(1), one_step(6), colMeans(train))
+}
+rmse <- t(apply(err, c(2, 3), function(e) sqrt(mean(e^2))))
+rmse_fmt <- apply(rmse, 2, function(col) {
+  out <- f2(col); out[which.min(col)] <- paste0("**", out[which.min(col)], "**"); out
+})
+rownames(rmse_fmt) <- rownames(rmse)
+knitr::kable(rmse_fmt, align = "rrr")
+```
+
+The unrestricted VAR(6) model forecasts worst in @tbl-bvar-rmse for every series, which shows the cost of estimating `r 3 * (3 * 6 + 1)` coefficients from so few observations. The BVAR(6) model uses the same lags but forecasts much better. For manufacturing and electricity, it is better than the VAR(1) model and close to the sample mean. Hence, shrinkage makes a large model usable, although with these weakly dependent growth rates it is only about as accurate as the simple mean. For mining, all models are poor, because mining growth is dominated by large irregular movements.
 
 ## State space models and the Kalman filter
 
+A **state space model** describes an observed vector $\y_t$ in terms of an unobserved **state vector** $\boldsymbol{\alpha}_t$,
+
+$$
+\begin{aligned}
+\y_t &= \boldsymbol{Z} \boldsymbol{\alpha}_t + \boldsymbol{\epsilon}_t, & \boldsymbol{\epsilon}_t &\sim \text{N}(\boldsymbol{0}, \boldsymbol{H}), \\
+\boldsymbol{\alpha}_{t+1} &= \boldsymbol{T} \boldsymbol{\alpha}_t + \boldsymbol{R} \boldsymbol{\eta}_t, & \boldsymbol{\eta}_t &\sim \text{N}(\boldsymbol{0}, \boldsymbol{Q}),
+\end{aligned}
+$$ {#eq-state-space}
+
+where the first line is the **observation equation** and the second is the **state equation** [@durbin2012, ch. 3; @shumway2025, ch. 6]. Many models can be written in this form. A VAR($p$) model is a state space model in which the state is the stacked vector $(\y_t', \ldots, \y_{t-p+1}')'$ and $\boldsymbol{T}$ is the companion matrix of @sec-var. VARMA models, unobserved component models and dynamic factor models can also be written in this way [@lutkepohl2005, ch. 18].
+
+The **Kalman filter** of @kalman1960 computes the best estimate of the state given the data observed so far. Let $\boldsymbol{a}_t$ and $\boldsymbol{P}_t$ be the predicted mean and covariance matrix of $\boldsymbol{\alpha}_t$ given $\y_1, \ldots, \y_{t-1}$. When $\y_t$ is observed, the filter computes the prediction error and its covariance matrix,
+
+$$
+\boldsymbol{v}_t = \y_t - \boldsymbol{Z} \boldsymbol{a}_t, \qquad \boldsymbol{F}_t = \boldsymbol{Z} \boldsymbol{P}_t \boldsymbol{Z}' + \boldsymbol{H},
+$$ {#eq-kalman-v}
+
+updates the state estimate with the Kalman gain $\boldsymbol{K}_t = \boldsymbol{T} \boldsymbol{P}_t \boldsymbol{Z}' \boldsymbol{F}_t^{-1}$, and predicts the next state,
+
+$$
+\boldsymbol{a}_{t+1} = \boldsymbol{T} \boldsymbol{a}_t + \boldsymbol{K}_t \boldsymbol{v}_t, \qquad
+\boldsymbol{P}_{t+1} = \boldsymbol{T} \boldsymbol{P}_t (\boldsymbol{T} - \boldsymbol{K}_t \boldsymbol{Z})' + \boldsymbol{R} \boldsymbol{Q} \boldsymbol{R}' .
+$$ {#eq-kalman-update}
+
+The prediction errors $\boldsymbol{v}_t$ give the Gaussian log-likelihood directly, so the unknown variances in $\boldsymbol{H}$ and $\boldsymbol{Q}$ can be estimated by maximum likelihood. A backward pass, the **smoother**, then gives the best estimate of each state using all the data. Missing observations are handled easily. If $\y_t$ is missing, the update step is skipped and $\boldsymbol{a}_{t+1} = \boldsymbol{T} \boldsymbol{a}_t$.
+
+The example is a bivariate **local level model with drift** for the log levels of manufacturing and electricity output,
+
+$$
+\y_t = \boldsymbol{\mu}_t + \boldsymbol{\epsilon}_t, \qquad \boldsymbol{\mu}_{t+1} = \boldsymbol{\mu}_t + \boldsymbol{\delta} + \boldsymbol{\eta}_t ,
+$$ {#eq-local-level}
+
+where $\boldsymbol{\mu}_t$ is the underlying level of the two series, $\boldsymbol{\delta}$ is a constant monthly drift, and both $\boldsymbol{\epsilon}_t$ and $\boldsymbol{\eta}_t$ have unrestricted $2 \times 2$ covariance matrices. Such a model, in which several series have the same structure and correlated disturbances, is called a seemingly unrelated time series equations (SUTSE) model. The months from March to June 2020 are treated as missing, so the Kalman filter interpolates the levels through the lockdown instead of fitting it. The model is estimated with the `KFAS` package [@helske2017].
+
+```{r}
+#| label: kfas-fit
+
+Y <- L[, c("Manufacturing", "Electricity")]
+lockdown <- month_lev >= yearmonth("2020 Mar") & month_lev <= yearmonth("2020 Jun")
+Y[lockdown, ] <- NA
+
+ssm <- SSModel(Y ~ SSMtrend(2, Q = list(matrix(NA, 2, 2), matrix(0, 2, 2))), H = matrix(NA, 2, 2))
+fit <- fitSSM(ssm, inits = rep(0, 6), method = "BFGS")
+smooth <- KFS(fit$model, smoothing = c("state", "signal"))
+
+Q_level <- fit$model$Q[c(1, 3), c(1, 3), 1]   # level disturbances of the two series
+H_obs   <- fit$model$H[, , 1]
+level_s <- signal(smooth, states = "level")$signal
+drift   <- 12 * coef(smooth, states = "slope")[nrow(Y), ]
+```
+
+```{r}
+#| label: fig-kfas
+#| fig-cap: "Log levels of manufacturing and electricity output (blue) and the smoothed levels from the bivariate local level model (orange). March to June 2020 (shaded) are treated as missing."
+#| fig-height: 4.5
+
+tibble(Month = rep(month_lev, 2),
+       Section = factor(rep(c("Manufacturing", "Electricity"), each = nrow(Y)),
+                        levels = c("Manufacturing", "Electricity")),
+       observed = as.vector(L[, c("Manufacturing", "Electricity")]),
+       smoothed = as.vector(level_s)) |>
+  ggplot(aes(as.Date(Month))) +
+  annotate("rect", xmin = as.Date("2020-03-01"), xmax = as.Date("2020-06-30"),
+           ymin = -Inf, ymax = Inf, fill = "grey90") +
+  geom_line(aes(y = observed), colour = blue, linewidth = 0.5) +
+  geom_line(aes(y = smoothed), colour = orange, linewidth = 0.7) +
+  facet_wrap(~ Section, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "100 log(index)")
+```
+
+@fig-kfas shows that the smoothed levels follow the data closely, except during the shaded months, where the Kalman smoother draws a straight path between the values before and after the lockdown. The estimated drift corresponds to annual growth of about `r f2(drift[1])`% for manufacturing and `r f2(drift[2])`% for electricity. Most of the month-to-month variation in electricity is attributed to changes in the level, since the observation noise variance is only `r f3(H_obs[2, 2])`. The correlation between the level disturbances of the two series is `r f2(cov2cor(Q_level)[1, 2])`. This means that much of the permanent movement in the two levels is shared. If the correlation were exactly one, the two series would be driven by a single common stochastic trend and would be cointegrated, which links this model to @sec-vecm.
+
 ## Dynamic factor models
+
+When the number of series is large, even a BVAR becomes difficult to handle. A **dynamic factor model (DFM)** assumes that the co-movement of $N$ series is driven by a small number $r$ of unobserved **common factors**,
+
+$$
+\x_t = \boldsymbol{\Lambda} \boldsymbol{f}_t + \boldsymbol{e}_t , \qquad \boldsymbol{f}_t = \boldsymbol{A}_1 \boldsymbol{f}_{t-1} + \cdots + \boldsymbol{A}_q \boldsymbol{f}_{t-q} + \boldsymbol{\eta}_t ,
+$$ {#eq-dfm}
+
+where $\x_t$ is the $N \times 1$ vector of observed series, $\boldsymbol{f}_t$ is the $r \times 1$ vector of factors with $r$ much smaller than $N$, $\boldsymbol{\Lambda}$ is the $N \times r$ matrix of **factor loadings**, and $\boldsymbol{e}_t$ contains the **idiosyncratic components** [@stock2016; @pena2021, ch. 6]. The factors themselves follow a VAR. Hence, the model is a state space model, and it can be estimated with the Kalman filter [@doz2020].
+
+When $N$ and $T$ are both large, the factors can be estimated simply by **principal components**. @stock2002 showed that forecasts based on principal component factors are asymptotically efficient, and they found substantial gains in forecasting US macroeconomic series from a large panel of predictors. @forni2000 developed the generalised dynamic factor model, which allows the factors to affect the series with different lags. The factors can also be added to a VAR, giving the **factor-augmented VAR (FAVAR)** of @bernanke2005, which was designed to measure the effects of monetary policy while using far more information than a small VAR can include. More recently, @barigozzi2024 combined a factor model with a sparse VAR for the idiosyncratic components.
+
+The example uses the monthly inflation rates, $100 \Delta \log$, of the 13 divisions of the Malaysian consumer price index [@dosm2026cpi] from January 2015 to November 2025. The principal components are computed from the standardised series.
+
+```{r}
+#| label: cpi-pca
+
+cpi <- read.csv("../data/cpi_2d.csv") |>
+  mutate(date = as.Date(date)) |>
+  filter(date >= as.Date("2014-12-01"), date <= as.Date("2025-11-01")) |>
+  pivot_wider(names_from = division, values_from = index) |>
+  arrange(date)
+
+divisions <- c(`01` = "Food and beverages", `02` = "Alcoholic beverages and tobacco",
+               `03` = "Clothing and footwear", `04` = "Housing, utilities and fuels",
+               `05` = "Furnishings and maintenance", `06` = "Health", `07` = "Transport",
+               `08` = "Information and communication", `09` = "Recreation, sport and culture",
+               `10` = "Education", `11` = "Restaurants and accommodation",
+               `12` = "Insurance and financial services", `13` = "Personal care and miscellaneous")
+
+infl <- 100 * diff(log(as.matrix(cpi[, names(divisions)])))
+headline <- 100 * diff(log(cpi$overall))
+cpi_month <- yearmonth(cpi$date[-1])
+
+pca <- prcomp(infl, scale. = TRUE)
+share <- pca$sdev^2 / sum(pca$sdev^2)
+
+# sign convention: each factor is positively correlated with headline inflation
+sgn <- sign(cor(pca$x[, 1:2], headline))
+loadings <- sweep(pca$rotation[, 1:2], 2, sgn, "*")
+factors  <- sweep(pca$x[, 1:2], 2, sgn, "*")
+r2 <- summary(lm(headline ~ factors))$r.squared
+```
+
+```{r}
+#| label: tbl-cpi-loadings
+#| tbl-cap: "Loadings of the first two principal components of monthly inflation in the 13 CPI divisions, January 2015 to November 2025. Loadings above 0.3 in absolute value are in bold."
+
+bold <- function(v) { out <- f2(v); out[abs(v) > 0.3] <- paste0("**", out[abs(v) > 0.3], "**"); out }
+knitr::kable(data.frame(Division = divisions, `Factor 1` = bold(loadings[, 1]),
+                        `Factor 2` = bold(loadings[, 2]), check.names = FALSE),
+             row.names = FALSE, align = "lrr")
+```
+
+The first factor explains `r round(100 * share[1])`% of the total variance of the 13 inflation rates, and the first two together explain `r round(100 * sum(share[1:2]))`%. @tbl-cpi-loadings shows that the two factors have clear interpretations. The first loads on most divisions, especially clothing, furnishings, health, recreation, restaurants, insurance and personal care, but hardly at all on transport and housing. It can be interpreted as a **broad price** factor, which affects most goods and services at the same time. The second factor loads mainly on transport and housing, utilities and fuels, which contain the fuel and electricity prices. It can be interpreted as an **energy price** factor.
+
+```{r}
+#| label: fig-cpi-factors
+#| fig-cap: "The two estimated CPI factors, standardised, together with monthly headline inflation (standardised), January 2015 to November 2025."
+#| fig-height: 4
+
+tibble(Month = rep(cpi_month, 2),
+       Factor = rep(c("Factor 1: broad", "Factor 2: energy"), each = length(cpi_month)),
+       factor = as.vector(scale(factors)),
+       headline = rep(as.vector(scale(headline)), 2)) |>
+  ggplot(aes(as.Date(Month))) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(aes(y = headline), colour = "grey60", linewidth = 0.4) +
+  geom_line(aes(y = factor), colour = blue, linewidth = 0.6) +
+  facet_wrap(~ Factor, ncol = 1) +
+  labs(x = NULL, y = "Standardised value")
+```
+
+The energy factor in @fig-cpi-factors follows headline inflation closely, with a correlation of `r f2(cor(factors[, 2], headline))`. This may be due to fuel and electricity prices, which are largely administered in Malaysia and change in occasional large steps that dominate the month-to-month movement of the index. The broad factor is dominated by two large movements, a rise in April 2015 and a fall in June 2018. These months coincide with the introduction of the Goods and Services Tax (GST) in April 2015 and its removal, through a zero rate, in June 2018. Hence, the broad factor mainly reflects changes in consumption taxes, which shift the prices of most divisions at once. Together, the two factors explain `r round(100 * r2)`% of the variation in monthly headline inflation. Hence, 13 series can be summarised by two factors with little loss of information, and these factors could be used in a FAVAR model or as predictors in a forecasting regression.
 
 ## Machine learning approaches
 
+Machine learning (ML) methods have become important for forecasting, particularly when there are many series or many predictors. @masini2023 surveyed the main approaches. They include penalised regressions such as the lasso and ridge regression, which are closely related to the shrinkage in BVAR models, ensembles of regression trees such as random forests and boosting, and neural networks.
+
+Deep learning methods are designed to learn from many related series at once. **DeepAR** of @salinas2020 uses a recurrent neural network to produce probabilistic forecasts and was developed for large retail demand data. The **temporal fusion transformer** of @lim2021 combines recurrent layers with attention mechanisms, and it shows which inputs and past periods the forecasts rely on. @benidis2022 provided a tutorial and survey of deep learning for time series forecasting, and noted that these methods now perform well in large-scale applications and forecasting competitions.
+
+The evidence for macroeconomic data is more mixed. @goulet2022 studied which features of ML methods produce gains over standard macroeconometric models, and found that the ability to capture nonlinearities was the most important, particularly in uncertain periods and at longer horizons. On the other hand, @zeng2023 showed that a very simple linear model outperformed a series of sophisticated transformer models on standard long-term forecasting benchmarks. This finding is a reminder that complexity does not guarantee accuracy.
+
+For the kind of data used in this book, a few hundred monthly observations on a small number of variables, the linear models of the previous chapters remain hard to beat. The results in @tbl-bvar-rmse, where the sample mean was competitive with every VAR, point in the same direction. ML methods are most useful when there are many series to learn from, when relationships are clearly nonlinear, or when a large set of predictors is available. In every case, they should be evaluated against simple benchmarks with a proper out-of-sample design, as discussed in @sec-forecasting.
+
 ## Summary
 
+-   A Bayesian VAR shrinks the coefficients towards a prior mean. With a hierarchical Minnesota prior, the data choose the degree of shrinkage. For the IPI growth rates, a BVAR(6) model forecast much better than an unrestricted VAR(6) model.
+-   A state space model links observed series to unobserved states. The Kalman filter computes the likelihood and handles missing observations, and many earlier models, including the VAR, are special cases.
+-   A bivariate local level model shows that the permanent shocks to manufacturing and electricity output are strongly correlated.
+-   A dynamic factor model summarises many series by a few factors. Two factors, interpreted as a broad price factor driven largely by consumption tax changes and an energy price factor, explain most of the variation in Malaysian headline inflation.
+-   Machine learning methods are useful for large and nonlinear problems, but they should always be compared with simple benchmarks.
+
 ## Exercises
+
+1.  Explain why the Minnesota prior uses $b_i = 1$ for variables in levels and $b_i = 0$ for growth rates. What would be the effect of using $b_i = 1$ for the IPI growth rates?
+
+2.  Re-estimate the BVAR(6) model with a fixed $\lambda = 0.05$ and with a fixed $\lambda = 1$, and compare the coefficients with @tbl-bvar-coef. Relate the results to the posterior distribution of $\lambda$.
+
+3.  Write the local level model $y_t = \mu_t + \epsilon_t$, $\mu_{t+1} = \mu_t + \eta_t$ in the form of @eq-state-space. Write out the Kalman filter recursions in @eq-kalman-v and @eq-kalman-update for this model.
+
+4.  Fit the bivariate local level model with the 2020 observations included instead of treated as missing. Compare the estimated variances and the correlation of the level disturbances.
+
+5.  Use the Kalman filter output to forecast the two log levels for the next 12 months with `predict()`, and compare the forecasts with those of the VECM in @sec-vecm.
+
+6.  Compute the principal components of the 13 CPI inflation rates using annual inflation (12-month log differences) instead of monthly inflation. Compare the share of variance explained by the first factor and interpret the loadings.
+
+7.  Read @zeng2023. Summarise their argument and explain how it relates to the results in @tbl-bvar-rmse.
 
 ## Sources and further reading {.unnumbered}
 
@@ -18,7 +306,7 @@
 |:----------|:----------------|:----------------------|
 | Bayesian VAR | @kilian2017 [ch. 5]; @hamilton1994 [ch. 12] | @doan1984; @litterman1986; @giannone2015; @chan2020; @kuschnig2021 |
 | State space models and the Kalman filter | @durbin2012 [ch. 3--4]; @shumway2025 [ch. 6]; @lutkepohl2005 [ch. 18] | @kalman1960; @helske2017 |
-| Dynamic factor models | @pena2021 [ch. 6]; @tsay2014 [ch. 6]; @wei2019 [ch. 5] | @forni2000; @stock2002; @bernanke2005; @stock2016; @doz2020; @barigozzi2024 |
+| Dynamic factor models | @pena2021 [ch. 6]; @tsay2014 [ch. 6]; @wei2019 [ch. 5] | @forni2000; @stock2002; @bernanke2005; @stock2016; @doz2020; @barigozzi2024; @dosm2026cpi |
 | Machine learning approaches | @pena2021 [ch. 8] | @salinas2020; @lim2021; @benidis2022; @goulet2022; @masini2023; @zeng2023 |
 
 ## References {.unnumbered}
