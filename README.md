@@ -1,6 +1,6 @@
 # Multivariate Time Series Analysis and Forecasting
 
-A book project by Muhammad Asmu'i bin Abdul Rahim. **Status:** Chapters 1 to 16 of the web version are drafted. The appendices have headings, a table of sources for each section and a reference list, but no body text yet. The print version is still a skeleton.
+A book project by Muhammad Asmu'i bin Abdul Rahim. **Status:** Chapters 1 to 16 and Appendices A to C of the web version are drafted. The print version is still a skeleton.
 
 It assumes knowledge of stationarity, the ACF and PACF, and ARIMA models.
 

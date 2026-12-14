@@ -1,10 +1,199 @@
 # Matrix Algebra Review {#sec-matrix}
 
+{{< include ../_notation.qmd >}}
+
+Multivariate time series models are written in matrix notation, since a system of $k$ equations is much easier to handle as a single matrix equation. This appendix reviews the results that are used in the book. It is not a complete treatment, and readers who need proofs or more results are referred to @lutkepohl1996, @horn2012 and @magnus2019. Each result is illustrated in R with the VAR(1) model for the IPI growth rates from @sec-var.
+
+Set up the R programming environment for Appendix A.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+
+ipi_wide <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  arrange(Section, Month) |>
+  pivot_wider(names_from = Section, values_from = Index)
+
+G <- 100 * diff(log(as.matrix(ipi_wide[, -1])))
+y <- G[year(ipi_wide$Month[-1]) >= 2021, ]
+
+var1  <- vars::VAR(y, p = 1, type = "const")
+Phi1  <- vars::Acoef(var1)[[1]]
+Sigma <- summary(var1)$covres
+dimnames(Phi1) <- dimnames(Sigma) <- list(colnames(y), colnames(y))
+
+f3 <- function(v) formatC(v, format = "f", digits = 3)
+```
+
 ## Matrix operations
+
+A **matrix** $\boldsymbol{A}$ of dimension $m \times n$ is a rectangular array of numbers with $m$ rows and $n$ columns, and $a_{ij}$ denotes its element in row $i$ and column $j$. A **vector** is a matrix with one column. In this book, vectors are written in bold lower case, such as $\y_t$, and matrices in bold upper case, such as $\Phib_1$. The vector $\y_t$ of $k$ variables observed at time $t$ is a $k \times 1$ column vector.
+
+**Addition and multiplication.** Two matrices of the same dimension are added element by element. The product $\boldsymbol{A}\boldsymbol{B}$ of an $m \times n$ matrix $\boldsymbol{A}$ and an $n \times q$ matrix $\boldsymbol{B}$ is the $m \times q$ matrix with elements
+
+$$
+(\boldsymbol{A}\boldsymbol{B})_{ij} = \sum_{l=1}^{n} a_{il}\, b_{lj} .
+$$ {#eq-matprod}
+
+The product exists only when the number of columns of $\boldsymbol{A}$ equals the number of rows of $\boldsymbol{B}$. It is important to note that matrix multiplication is not commutative, so in general $\boldsymbol{A}\boldsymbol{B} \ne \boldsymbol{B}\boldsymbol{A}$. This is why the order of the terms in an equation such as $\Gam(0) = \Phib_1 \Gam(0) \Phib_1' + \Sig$ matters. In R, the product is computed with `%*%`, whereas `*` multiplies element by element.
+
+**Transpose.** The transpose $\boldsymbol{A}'$ is obtained by interchanging the rows and columns of $\boldsymbol{A}$. It satisfies $(\boldsymbol{A}\boldsymbol{B})' = \boldsymbol{B}'\boldsymbol{A}'$. A square matrix is **symmetric** if $\boldsymbol{A}' = \boldsymbol{A}$. Covariance matrices such as $\Sig$ and $\Gam(0)$ are symmetric, whereas cross-covariance matrices $\Gam(h)$ for $h \ne 0$ are generally not, as discussed in @sec-stochastic.
+
+**Identity, trace and determinant.** The identity matrix $\I_k$ is the $k \times k$ matrix with ones on the diagonal and zeros elsewhere, so that $\I_k \boldsymbol{A} = \boldsymbol{A}$. The **trace** of a square matrix is the sum of its diagonal elements, and it satisfies $\operatorname{tr}(\boldsymbol{A}\boldsymbol{B}) = \operatorname{tr}(\boldsymbol{B}\boldsymbol{A})$. The **determinant** $|\boldsymbol{A}|$ is a scalar that is zero if and only if the columns of $\boldsymbol{A}$ are linearly dependent. The determinant of the residual covariance matrix, $|\hat{\Sig}|$, measures the overall size of the residual variation, and it appears in the information criteria for lag selection in @sec-estimation.
+
+**Inverse and rank.** A square matrix $\boldsymbol{A}$ is **invertible** if there is a matrix $\boldsymbol{A}^{-1}$ such that $\boldsymbol{A}\boldsymbol{A}^{-1} = \boldsymbol{A}^{-1}\boldsymbol{A} = \I$. This holds if and only if $|\boldsymbol{A}| \ne 0$. The inverse of a product is $(\boldsymbol{A}\boldsymbol{B})^{-1} = \boldsymbol{B}^{-1}\boldsymbol{A}^{-1}$. The **rank** of a matrix is the number of linearly independent columns. A $k \times k$ matrix is invertible if and only if its rank is $k$. The rank plays a central role in @sec-vecm, where the number of cointegrating relationships equals the rank of the matrix $\boldsymbol{\Pi}$, and a matrix of rank $r$ can be written as $\boldsymbol{\Pi} = \boldsymbol{\alpha}\boldsymbol{\beta}'$ with $\boldsymbol{\alpha}$ and $\boldsymbol{\beta}$ of dimension $k \times r$.
+
+**Positive definite matrices.** A symmetric matrix $\boldsymbol{A}$ is **positive definite** if $\boldsymbol{x}'\boldsymbol{A}\boldsymbol{x} > 0$ for every non-zero vector $\boldsymbol{x}$, and **positive semi-definite** if $\boldsymbol{x}'\boldsymbol{A}\boldsymbol{x} \ge 0$. Every covariance matrix is positive semi-definite, because $\boldsymbol{x}'\Sig\boldsymbol{x} = \Var(\boldsymbol{x}'\eps_t) \ge 0$. A covariance matrix that is positive definite is also invertible.
+
+**Cholesky decomposition.** Every positive definite matrix can be written uniquely as
+
+$$
+\Sig = \boldsymbol{P}\boldsymbol{P}' ,
+$$ {#eq-app-cholesky}
+
+where $\boldsymbol{P}$ is lower triangular with positive diagonal elements. This decomposition is used in @sec-interpreting to construct orthogonalised impulse responses. In R, `chol()` returns the upper triangular factor $\boldsymbol{P}'$, so it must be transposed.
+
+```{r}
+#| label: matrix-ops
+
+# residual covariance matrix of the VAR(1) model
+round(Sigma, 3)
+
+# determinant, trace and inverse
+c(determinant = det(Sigma), trace = sum(diag(Sigma)))
+round(Sigma %*% solve(Sigma), 10)
+
+# Cholesky factor: chol() gives the upper triangular P', so transpose it
+P <- t(chol(Sigma))
+round(P, 3)
+all.equal(P %*% t(P), Sigma)
+```
+
+The output confirms that $\hat{\Sig}\hat{\Sig}^{-1} = \I_3$ and that $\boldsymbol{P}\boldsymbol{P}' = \hat{\Sig}$. It can be observed that $\boldsymbol{P}$ is lower triangular. The first column gives the effect of the first orthogonalised shock on all three variables, the second column has a zero in the first row, and so on. This is the source of the dependence of orthogonalised impulse responses on the ordering of the variables.
 
 ## Eigenvalues and eigenvectors
 
+A scalar $\lambda$ is an **eigenvalue** of a $k \times k$ matrix $\boldsymbol{A}$, with **eigenvector** $\boldsymbol{v} \ne \boldsymbol{0}$, if
+
+$$
+\boldsymbol{A}\boldsymbol{v} = \lambda \boldsymbol{v} .
+$$ {#eq-eigen}
+
+The eigenvalues are the $k$ roots of the characteristic equation $|\boldsymbol{A} - \lambda\I_k| = 0$. They may be complex numbers even when $\boldsymbol{A}$ is real, in which case they occur in conjugate pairs. The **modulus** of an eigenvalue $\lambda = a + bi$ is $|\lambda| = \sqrt{a^2 + b^2}$. Two useful properties are that the sum of the eigenvalues equals the trace of $\boldsymbol{A}$ and their product equals its determinant [@horn2012, ch. 1].
+
+**Symmetric matrices.** The eigenvalues of a symmetric matrix are real, and its eigenvectors can be chosen to be orthogonal with unit length. Hence, a symmetric matrix has the **spectral decomposition**
+
+$$
+\boldsymbol{A} = \boldsymbol{V}\boldsymbol{\Lambda}\boldsymbol{V}' ,
+$$ {#eq-spectral}
+
+where $\boldsymbol{\Lambda}$ is the diagonal matrix of eigenvalues and the columns of $\boldsymbol{V}$ are the eigenvectors, with $\boldsymbol{V}'\boldsymbol{V} = \I$. A symmetric matrix is positive definite if and only if all its eigenvalues are positive. The principal components in @sec-further are obtained from the spectral decomposition of a correlation matrix, where each eigenvalue is the variance explained by the corresponding component.
+
+**Stability of a VAR.** The most important use of eigenvalues in this book is the stability condition of @sec-var. A VAR(1) model $\y_t = \cons + \Phib_1\y_{t-1} + \eps_t$ is stable if all eigenvalues of $\Phib_1$ have modulus less than one. This is because repeated substitution gives terms of the form $\Phib_1^{\,h}\eps_{t-h}$, and $\Phib_1^{\,h} \to \boldsymbol{0}$ as $h \to \infty$ exactly when every eigenvalue has modulus less than one. For a VAR($p$) model, the same condition is applied to the companion matrix $\boldsymbol{A}$. Furthermore, eigenvalues equal to one correspond to unit roots. In a VAR for $k$ I(1) variables with $r$ cointegrating relationships, the companion matrix has $k - r$ eigenvalues equal to one, as discussed in @sec-vecm. The Johansen procedure itself solves an eigenvalue problem, whose eigenvalues are the squared canonical correlations between $\Delta\y_t$ and $\y_{t-1}$ after the lagged differences are removed [@johansen1995].
+
+```{r}
+#| label: eigen
+
+ev <- eigen(Phi1)
+ev$values
+Mod(ev$values)
+
+# sum and product of the eigenvalues equal the trace and the determinant
+c(sum = Re(sum(ev$values)), trace = sum(diag(Phi1)))
+c(product = Re(prod(ev$values)), determinant = det(Phi1))
+
+# powers of Phi1 decline towards zero because all moduli are below one
+power <- function(A, h) Reduce(`%*%`, replicate(h, A, simplify = FALSE))
+round(power(Phi1, 12), 4)
+```
+
+```{r}
+#| label: eigen-values
+#| include: false
+mods <- sort(Mod(ev$values), decreasing = TRUE)
+```
+
+The largest modulus of the eigenvalues of $\hat{\Phib}_1$ is `r f3(mods[1])`, so the estimated VAR(1) model is stable. Consistently, the elements of $\hat{\Phib}_1^{\,12}$ are close to zero, which means that the effect of a shock has almost disappeared after a year.
+
 ## Kronecker product and vec operator
+
+The **Kronecker product** of an $m \times n$ matrix $\boldsymbol{A}$ and a $p \times q$ matrix $\boldsymbol{B}$ is the $mp \times nq$ matrix
+
+$$
+\boldsymbol{A} \otimes \boldsymbol{B} =
+\begin{pmatrix}
+a_{11}\boldsymbol{B} & \cdots & a_{1n}\boldsymbol{B} \\
+\vdots & \ddots & \vdots \\
+a_{m1}\boldsymbol{B} & \cdots & a_{mn}\boldsymbol{B}
+\end{pmatrix} .
+$$ {#eq-kronecker}
+
+The **vec operator** stacks the columns of a matrix into a single column vector. For an $m \times n$ matrix $\boldsymbol{A}$ with columns $\boldsymbol{a}_1, \ldots, \boldsymbol{a}_n$, $\operatorname{vec}\boldsymbol{A} = (\boldsymbol{a}_1', \ldots, \boldsymbol{a}_n')'$ is $mn \times 1$. For a symmetric $k \times k$ matrix, the related **vech operator** stacks only the elements on and below the diagonal, giving a vector of length $k(k+1)/2$. This operator is used to write the VECH model of @sec-volatility, and it explains why the number of parameters in that model grows so quickly with $k$.
+
+The following properties are used repeatedly in multivariate time series analysis [@lutkepohl1996; @magnus2019, ch. 2]:
+
+$$
+\begin{aligned}
+(\boldsymbol{A} \otimes \boldsymbol{B})' &= \boldsymbol{A}' \otimes \boldsymbol{B}', \\
+(\boldsymbol{A} \otimes \boldsymbol{B})(\boldsymbol{C} \otimes \boldsymbol{D}) &= \boldsymbol{A}\boldsymbol{C} \otimes \boldsymbol{B}\boldsymbol{D}, \\
+(\boldsymbol{A} \otimes \boldsymbol{B})^{-1} &= \boldsymbol{A}^{-1} \otimes \boldsymbol{B}^{-1}, \\
+\operatorname{vec}(\boldsymbol{A}\boldsymbol{B}\boldsymbol{C}) &= (\boldsymbol{C}' \otimes \boldsymbol{A}) \operatorname{vec}\boldsymbol{B} .
+\end{aligned}
+$$ {#eq-kron-props}
+
+The last property is the most useful, because it turns a matrix equation into an ordinary linear system for the unknown matrix $\boldsymbol{B}$. @henderson1981 traced the history of the Kronecker product, and @vanloan2000 surveyed its uses in computation.
+
+**Application 1: the covariance matrix of a VAR(1).** For a stable VAR(1) model, @sec-var showed that $\Gam(0) = \Phib_1\Gam(0)\Phib_1' + \Sig$. Applying the vec operator and the last property in @eq-kron-props gives
+
+$$
+\operatorname{vec}\Gam(0) = (\Phib_1 \otimes \Phib_1)\operatorname{vec}\Gam(0) + \operatorname{vec}\Sig
+\quad\Longrightarrow\quad
+\operatorname{vec}\Gam(0) = (\I_{k^2} - \Phib_1 \otimes \Phib_1)^{-1}\operatorname{vec}\Sig .
+$$ {#eq-app-gamma0}
+
+The inverse exists because the eigenvalues of $\Phib_1 \otimes \Phib_1$ are the products $\lambda_i\lambda_j$ of the eigenvalues of $\Phib_1$, which all have modulus less than one for a stable model.
+
+**Application 2: the distribution of the LS estimator.** In @sec-estimation, the VAR($p$) model was written as $\boldsymbol{Y} = \boldsymbol{B}\boldsymbol{Z} + \boldsymbol{U}$. Applying the vec operator gives the single regression $\operatorname{vec}\boldsymbol{Y} = (\boldsymbol{Z}' \otimes \I_k)\operatorname{vec}\boldsymbol{B} + \operatorname{vec}\boldsymbol{U}$, whose error covariance matrix is $\I_n \otimes \Sig$. From this form, it can be shown that the LS estimator satisfies, approximately in large samples,
+
+$$
+\operatorname{vec}\hat{\boldsymbol{B}} \sim \text{N}\!\left(\operatorname{vec}\boldsymbol{B},\; (\boldsymbol{Z}\boldsymbol{Z}')^{-1} \otimes \Sig\right) ,
+$$ {#eq-app-ls-cov}
+
+which is the basis of the Wald tests and Granger causality tests in @sec-estimation and @sec-interpreting [@lutkepohl2005, ch. 3].
+
+```{r}
+#| label: kronecker
+
+k <- ncol(Phi1)
+
+# vec stacks the columns
+vec <- function(A) matrix(A, ncol = 1)
+
+# check vec(ABC) = (C' %x% A) vec(B) with B = Sigma
+all.equal(vec(Phi1 %*% Sigma %*% t(Phi1)), (Phi1 %x% Phi1) %*% vec(Sigma))
+
+# Gamma(0) from the Kronecker formula
+Gamma0 <- matrix(solve(diag(k^2) - Phi1 %x% Phi1, vec(Sigma)), k, k,
+                 dimnames = dimnames(Sigma))
+round(Gamma0, 3)
+
+# the same matrix from the sum of Phi1^i Sigma Phi1^i', truncated at 200 terms
+Gamma0_sum <- Reduce(`+`, lapply(0:200, function(i) {
+  Pi <- if (i == 0) diag(k) else power(Phi1, i)
+  Pi %*% Sigma %*% t(Pi)
+}))
+all.equal(Gamma0, Gamma0_sum, check.attributes = FALSE)
+```
+
+The Kronecker formula in @eq-app-gamma0 and the moving average representation give the same $\Gam(0)$, which confirms the result. The diagonal elements of $\Gam(0)$ are the variances of the growth rates implied by the fitted model. They are larger than the corresponding elements of $\hat{\Sig}$, because they include the variation carried over from previous months through $\Phib_1$.
 
 ## Sources and further reading {.unnumbered}
 

@@ -1,10 +1,181 @@
 # R Packages for Multivariate Time Series {#sec-rpackages}
 
+{{< include ../_notation.qmd >}}
+
+All of the computations in this book are carried out in R. This appendix describes the main packages, the functions from each that are used in the chapters, and some practical points that are not obvious from the package documentation. @tbl-packages lists every package used in the book. The code that installs them is given on the cover page.
+
+```{r}
+#| label: setup
+
+library(fpp3)
+library(urca)
+
+pkgs <- c("fpp3", "fable", "feasts", "vars", "urca", "strucchange", "forecast",
+          "MTS", "svars", "rmgarch", "BVAR", "KFAS")
+pkg_version <- sapply(pkgs, function(p) as.character(packageVersion(p)))
+```
+
+| Package | Main functions used | Chapters |
+|:-----------|:------------------------------|:--------:|
+| `fpp3` (with `tsibble`, `feasts`, `fable`) | `as_tsibble()`, `features()`, `STL()`, `ACF()`, `CCF()`, `ARIMA()`, `VAR()`, `forecast()`, `accuracy()` | All |
+| `vars` | `VARselect()`, `VAR()`, `serial.test()`, `normality.test()`, `arch.test()`, `causality()`, `irf()`, `fevd()`, `predict()`, `SVAR()`, `vec2var()` | 1, 4–7, 10–12, 14, 15 |
+| `urca` | `ur.df()`, `ur.pp()`, `ur.kpss()`, `ur.ers()`, `ur.za()`, `ca.jo()`, `cajorls()`, `blrtest()` | 8–10, 15 |
+| `strucchange` | `Fstats()`, `sctest()` | 5 |
+| `forecast` | `dm.test()` | 7 |
+| `MTS` | `VMA()`, `VARMA()`, `Kronid()`, `Kronfit()`, `BEKK11()` | 11, 13 |
+| `svars` | `id.dc()`, `id.cvm()` | 12 |
+| `rmgarch` (with `rugarch`) | `ugarchspec()`, `multispec()`, `dccspec()`, `dccfit()`, `rcor()`, `DCCtest()` | 13 |
+| `BVAR` | `bv_minnesota()`, `bv_priors()`, `bvar()` | 14 |
+| `KFAS` | `SSModel()`, `SSMtrend()`, `fitSSM()`, `KFS()` | 14 |
+
+: Packages used in the book, the main functions used from each, and the chapters in which they appear. {#tbl-packages}
+
+The book was rendered with R `r paste(R.version$major, R.version$minor, sep = ".")` and the package versions `fpp3` `r pkg_version["fpp3"]`, `fable` `r pkg_version["fable"]`, `vars` `r pkg_version["vars"]`, `urca` `r pkg_version["urca"]`, `MTS` `r pkg_version["MTS"]`, `svars` `r pkg_version["svars"]`, `rmgarch` `r pkg_version["rmgarch"]`, `BVAR` `r pkg_version["BVAR"]` and `KFAS` `r pkg_version["KFAS"]`. Results may differ slightly with other versions, particularly for methods that use random numbers or numerical optimisation.
+
 ## fable and fpp3
+
+The `fpp3` package loads the packages that accompany @hyndman2021. These include `tsibble` for storing time series, `feasts` for graphics and features, `fable` for models and forecasts, and the `tidyverse` packages `dplyr`, `tidyr` and `ggplot2` for data handling and plots [@pkg-fpp3; @pkg-feasts; @pkg-fable].
+
+**The tsibble format.** A `tsibble` is a data frame with an **index**, the time variable, and optionally one or more **keys** that identify different series. Multivariate data can be stored in two ways. In the **long** format, each row holds one value of one series, and the key identifies the series. This format is used for plotting and for fitting the same univariate model to every series. In the **wide** format, each series is a column. This format is needed for multivariate models, and it is also the format expected by `vars` and `urca` after conversion to a matrix.
+
+```{r}
+#| label: tsibble
+
+ipi_long <- read.csv("../data/ipi_1d.csv") |>
+  filter(series == "abs") |>
+  mutate(
+    Month   = yearmonth(as.Date(date)),
+    Section = factor(section, levels = c("B", "C", "D"),
+                     labels = c("Mining", "Manufacturing", "Electricity"))
+  ) |>
+  select(Month, Section, Index = index_sa) |>
+  as_tsibble(index = Month, key = Section)
+
+# monthly growth rates in the long format, then the wide format
+growth_long <- ipi_long |>
+  group_by_key() |>
+  mutate(Growth = 100 * difference(log(Index))) |>
+  ungroup()
+
+growth_wide <- growth_long |>
+  select(-Index) |>
+  pivot_wider(names_from = Section, values_from = Growth) |>
+  filter(year(Month) >= 2021)
+
+growth_wide
+```
+
+**Univariate models and features.** In the long format, a single call fits a model to every series. For instance, `features(growth_long, Growth, feat_stl)` computes the strength of trend and seasonality of each series, and `model(growth_long, ARIMA(Growth))` fits a separate ARIMA model to each sector. These univariate models are the benchmarks used throughout @sec-forecasting.
+
+**VAR models in fable.** The `fable` package also provides a `VAR()` model, which works with the same `model()` and `forecast()` functions as the univariate models. The response variables are combined with `vars()`, and the lag order is set with `AR()`. It is important to note that, when the formula is given, the constant must be added explicitly with `+ 1`. Without it, the model in this example is estimated without a constant.
+
+```{r}
+#| label: fable-var
+
+fit <- growth_wide |>
+  model(VAR1 = VAR(vars(Mining, Manufacturing, Electricity) ~ AR(1) + 1))
+
+tidy(fit) |>
+  filter(.response == "Manufacturing")
+
+forecast(fit, h = 3)
+```
+
+The coefficients of the manufacturing equation are the same as those obtained with `vars::VAR()` in @sec-var. The forecasts are stored as a multivariate normal distribution for each month, and the `hilo()` function extracts prediction intervals from them. Nevertheless, `fable` does not currently provide impulse responses, variance decompositions or structural identification. Hence, the book uses `vars` for most of the VAR analysis and `fable` for univariate benchmarks and forecast accuracy.
 
 ## vars and urca
 
+The `vars` package of @pfaff2008 provides estimation, diagnostic checking, structural analysis and forecasting for VAR, structural VAR and VECM models. The companion package `urca` provides unit root and cointegration tests [@pkg-vars; @pkg-urca]. Both are described in detail by @pfaff2008book.
+
+**Calling vars with the package prefix.** The `vars` package loads the `MASS` package, whose `select()` function masks `dplyr::select()`. If `library(vars)` is called after `library(fpp3)`, code such as `select(Month, Index)` then fails with an error that is difficult to understand. For this reason, the book never attaches `vars` and calls its functions with the prefix, as in `vars::VAR()`. The `urca` package does not have this problem, so it is attached with `library(urca)`.
+
+**A typical workflow.** The functions of `vars` follow the steps of the modelling process in @sec-introduction. The input is a numeric matrix or data frame with one column per variable and no time column.
+
+```{r}
+#| label: vars-workflow
+
+y <- as.matrix(growth_wide[, c("Mining", "Manufacturing", "Electricity")])
+
+# 1. lag selection
+vars::VARselect(y, lag.max = 6, type = "const")$selection
+
+# 2. estimation
+var1 <- vars::VAR(y, p = 1, type = "const")
+
+# 3. diagnostic checking
+vars::serial.test(var1, lags.pt = 12, type = "PT.adjusted")$serial$p.value
+max(vars::roots(var1))
+
+# 4. structural analysis
+vars::causality(var1, cause = "Manufacturing")$Granger$p.value
+ir <- vars::irf(var1, impulse = "Manufacturing", n.ahead = 6, boot = FALSE)
+round(ir$irf$Manufacturing, 3)
+
+# 5. forecasting
+round(predict(var1, n.ahead = 3)$fcst$Electricity, 2)
+```
+
+Several practical points are worth noting. The argument `type` sets the deterministic terms, which may be `"const"`, `"trend"`, `"both"` or `"none"`. The functions `Acoef()` and `Bcoef()` extract the coefficient matrices, and `summary(var1)$covres` gives the residual covariance matrix. The `irf()` function computes orthogonalised impulse responses with the Cholesky ordering of the columns of the data by default, and bootstrap confidence bands when `boot = TRUE`. Hence, the order of the columns must be chosen deliberately, as discussed in @sec-interpreting.
+
+**Unit root and cointegration tests in urca.** The tests in `urca` return S4 objects. The test statistic is stored in the slot `@teststat` and the critical values in `@cval`, while `summary()` prints both. For `ur.df()`, the argument `type` sets the deterministic terms (`"none"`, `"drift"` or `"trend"`), and `selectlags = "AIC"` chooses the number of lagged differences up to `lags`. For `ca.jo()`, the argument `K` is the lag order of the VAR in levels, so the VECM has $K - 1$ lagged differences, and `ecdet` places a constant or trend inside the cointegrating relationship. The functions `cajorls()` and `vars::vec2var()` convert the result into a VECM and a VAR in levels respectively, as shown in @sec-vecm.
+
+```{r}
+#| label: urca
+
+lev <- 100 * log(as.matrix(ipi_long |>
+  as_tibble() |>
+  pivot_wider(names_from = Section, values_from = Index) |>
+  select(Manufacturing, Electricity)))
+
+adf <- ur.df(lev[, "Manufacturing"], type = "trend", lags = 12, selectlags = "AIC")
+c(statistic = adf@teststat[1], `5% critical value` = adf@cval[1, "5pct"])
+
+jo <- ca.jo(lev, type = "trace", ecdet = "none", K = 2)
+cbind(statistic = round(rev(jo@teststat), 2), jo@cval[2:1, ])
+```
+
+These are the same tests that were applied in @sec-unitroots and @sec-cointegration. In the output of `ca.jo()`, the statistics are stored from the largest rank hypothesis to the smallest, so they are reversed above to start with $r = 0$.
+
 ## tsDyn and rmgarch
+
+**tsDyn.** The `tsDyn` package of @pkg-tsdyn estimates linear and nonlinear time series models with regime switching. For multivariate data, it provides `lineVar()` and `VECM()` for linear VAR and VECM models, and `TVAR()` and `TVECM()` for threshold models. In a threshold VECM, the speed of adjustment towards the long-run relationship depends on whether the deviation from equilibrium is small or large. This is relevant, for example, when transaction costs prevent prices from adjusting until the difference between them exceeds a certain level. @stigler2020 gave a tutorial on threshold cointegration with `tsDyn`. The package is not used in the chapters of this book, so the code below is shown but not run.
+
+```{r}
+#| label: tsdyn
+#| eval: false
+
+install.packages("tsDyn")
+
+# linear VECM with one cointegrating relationship, estimated by ML
+vecm <- tsDyn::VECM(lev, lag = 1, r = 1, estim = "ML")
+summary(vecm)
+
+# threshold VECM with two regimes
+tvecm <- tsDyn::TVECM(lev, lag = 1, nthresh = 1)
+summary(tvecm)
+```
+
+**rmgarch.** The `rmgarch` package of @pkg-rmgarch estimates multivariate GARCH models, and it is built on the univariate package `rugarch`. A model is set up in three steps. First, `ugarchspec()` specifies the univariate GARCH model for each series, and `multispec()` combines these specifications. Second, `dccspec()` adds the correlation dynamics. Third, `dccfit()` estimates the model by the two-step method described in @sec-volatility. The conditional correlations and covariances are then extracted with `rcor()` and `rcov()`, and forecasts are produced with `dccforecast()`. The package also provides the GO-GARCH and copula-GARCH models, and the test of constant correlation `DCCtest()`. The following code is the specification used in @sec-volatility.
+
+```{r}
+#| label: rmgarch
+#| eval: false
+
+library(rmgarch)
+r <- 100 * diff(log(EuStockMarkets))
+
+uspec <- multispec(replicate(ncol(r), ugarchspec(
+  mean.model = list(armaOrder = c(0, 0)),
+  variance.model = list(model = "sGARCH", garchOrder = c(1, 1)),
+  distribution.model = "norm")))
+dcc <- dccfit(dccspec(uspec, dccOrder = c(1, 1), distribution = "mvnorm"), data = r)
+
+R <- rcor(dcc)                       # k x k x T array of conditional correlations
+DCCtest(r, garchOrder = c(1, 1), n.lags = 5)
+dccforecast(dcc, n.ahead = 10)
+```
+
+The same author has developed the newer `tsmarch` package [@pkg-tsmarch], which implements DCC, copula and GO-GARCH models with a redesigned interface, and it is worth considering for new projects. For the BEKK model, the book uses `MTS::BEKK11()` [@tsay2014, ch. 7], which handles two or three series but becomes slow as the number of series grows.
 
 ## Sources and further reading {.unnumbered}
 
